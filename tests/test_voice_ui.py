@@ -80,3 +80,53 @@ def test_theme_palette_matches_spec() -> None:
     assert theme.GOLD == "#C9A227"
     assert theme.DANGER == "#D64545"
     assert set(["idle", "listening", "thinking", "speaking", "error", "confirm"]).issubset(theme.STATE_COLORS.keys())
+
+
+def test_auto_voice_falls_back_on_live_failure(tmp_path: Path) -> None:
+    from doom.__main__ import AutoVoiceBackend
+    from doom.voice.base import VoiceBackend
+
+    class DummyBackend(VoiceBackend):
+        def __init__(self) -> None:
+            self.listened = 0
+
+        def start_listening(self) -> None:
+            self.listened += 1
+
+        def stop_speaking(self) -> None:
+            pass
+
+        def close_session(self) -> None:
+            pass
+
+        @property
+        def is_speaking(self) -> bool:
+            return False
+
+    live = DummyBackend()
+    fallback = DummyBackend()
+    actions: list[str] = []
+    states: list[str] = []
+    lat_path = tmp_path / "latency.jsonl"
+    lat = LatencyLogger(lat_path)
+
+    auto = AutoVoiceBackend(
+        live,
+        fallback,
+        callbacks=VoiceCallbacks(on_action=actions.append, on_state=states.append),
+        latency_logger=lat,
+    )
+    assert auto.active_name == "live"
+    auto.start_listening()
+    assert live.listened == 1
+
+    # Simulate Live failure (e.g. 1011 keepalive ping timeout)
+    auto.handle_live_failure("sent 1011 (internal error) keepalive ping timeout")
+    assert auto.active_name == "fallback"
+    assert any("fallback" in a.lower() for a in actions)
+    auto.start_listening()
+    assert fallback.listened == 1
+
+    log_text = lat_path.read_text(encoding="utf-8")
+    assert "voice_path_live" in log_text
+    assert "voice_path_fallback" in log_text

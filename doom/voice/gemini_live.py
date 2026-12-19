@@ -27,12 +27,14 @@ class GeminiLiveBackend(VoiceBackend):
         kill_switch: KillSwitch,
         callbacks: VoiceCallbacks | None = None,
         latency_logger: LatencyLogger | None = None,
+        on_failure: Any | None = None,
     ) -> None:
         self.config = config
         self.registry = registry
         self.kill_switch = kill_switch
         self.callbacks = callbacks or VoiceCallbacks()
         self.latency_logger = latency_logger or LatencyLogger()
+        self._on_failure = on_failure
         self._speaking = False
         self._stop_event = threading.Event()
         self._thread: threading.Thread | None = None
@@ -81,8 +83,12 @@ class GeminiLiveBackend(VoiceBackend):
         try:
             loop.run_until_complete(self._session_main())
         except Exception as exc:
-            self.callbacks.on_state("error")
-            self.callbacks.on_error(f"Live API unavailable: {exc}")
+            short_err = str(exc).splitlines()[0][:120]
+            if self._on_failure is not None:
+                self._on_failure(short_err)
+            else:
+                self.callbacks.on_state("error")
+                self.callbacks.on_error(f"Live API unavailable: {short_err}")
         finally:
             self._speaking = False
             loop.close()
@@ -159,55 +165,57 @@ class GeminiLiveBackend(VoiceBackend):
                 out_stream = sd.RawOutputStream(samplerate=24000, channels=1, dtype="int16")
                 out_stream.start()
                 try:
-                    async for message in session.receive():
-                        if self._stop_event.is_set() or self.kill_switch.is_triggered:
-                            break
-                        last_activity = time.monotonic()
+                    while not self._stop_event.is_set() and not self.kill_switch.is_triggered:
+                        async for message in session.receive():
+                            if self._stop_event.is_set() or self.kill_switch.is_triggered:
+                                break
+                            last_activity = time.monotonic()
 
-                        tool_call = getattr(message, "tool_call", None)
-                        if tool_call and getattr(tool_call, "function_calls", None):
-                            self.callbacks.on_state("thinking")
-                            responses = []
-                            for fc in tool_call.function_calls:
-                                name = getattr(fc, "name", "")
-                                args = dict(getattr(fc, "args", None) or {})
-                                self.callbacks.on_action(f"Running {name}...")
-                                res = self.registry.dispatch(name, args)
-                                responses.append(
-                                    {
-                                        "id": getattr(fc, "id", None),
-                                        "name": name,
-                                        "response": res,
-                                    }
-                                )
-                            await session.send_tool_response(function_responses=responses)
-                            continue
+                            tool_call = getattr(message, "tool_call", None)
+                            if tool_call and getattr(tool_call, "function_calls", None):
+                                self.callbacks.on_state("thinking")
+                                responses = []
+                                for fc in tool_call.function_calls:
+                                    name = getattr(fc, "name", "")
+                                    args = dict(getattr(fc, "args", None) or {})
+                                    self.callbacks.on_action(f"Running {name}...")
+                                    res = self.registry.dispatch(name, args)
+                                    responses.append(
+                                        {
+                                            "id": getattr(fc, "id", None),
+                                            "name": name,
+                                            "response": res,
+                                        }
+                                    )
+                                await session.send_tool_response(function_responses=responses)
+                                continue
 
-                        server_content = getattr(message, "server_content", None)
-                        if server_content is None:
-                            continue
+                            server_content = getattr(message, "server_content", None)
+                            if server_content is None:
+                                continue
 
-                        # Native server-side interruption (barge-in).
-                        if getattr(server_content, "interrupted", False):
-                            self._speaking = False
-                            self.callbacks.on_state("listening")
-                            continue
+                            # Native server-side interruption (barge-in).
+                            if getattr(server_content, "interrupted", False):
+                                self._speaking = False
+                                self.callbacks.on_state("listening")
+                                continue
 
-                        model_turn = getattr(server_content, "model_turn", None)
-                        if model_turn and getattr(model_turn, "parts", None):
-                            for part in model_turn.parts:
-                                inline = getattr(part, "inline_data", None)
-                                if inline and getattr(inline, "data", None):
-                                    self._speaking = True
-                                    self.callbacks.on_state("speaking")
-                                    out_stream.write(inline.data)
-                                text = getattr(part, "text", None)
-                                if text:
-                                    self.callbacks.on_reply(text)
+                            model_turn = getattr(server_content, "model_turn", None)
+                            if model_turn and getattr(model_turn, "parts", None):
+                                for part in model_turn.parts:
+                                    inline = getattr(part, "inline_data", None)
+                                    if inline and getattr(inline, "data", None):
+                                        self._speaking = True
+                                        self.callbacks.on_state("speaking")
+                                        # Offload blocking PortAudio write so websocket keepalive pings never starve.
+                                        await asyncio.to_thread(out_stream.write, inline.data)
+                                    text = getattr(part, "text", None)
+                                    if text:
+                                        self.callbacks.on_reply(text)
 
-                        if getattr(server_content, "turn_complete", False):
-                            self._speaking = False
-                            self.callbacks.on_state("listening")
+                            if getattr(server_content, "turn_complete", False):
+                                self._speaking = False
+                                self.callbacks.on_state("listening")
                 finally:
                     out_stream.stop()
                     out_stream.close()

@@ -44,6 +44,47 @@ def build_runtime() -> tuple[DoomConfig, DoomBrain, ToolRegistry, KillSwitch, Co
     return config, brain, registry, kill_switch, gate, latency_logger
 
 
+class AutoVoiceBackend(VoiceBackend):
+    """Uses Gemini Live first; on Live error switches gracefully to fallback voice."""
+
+    def __init__(
+        self,
+        live: VoiceBackend,
+        fallback: VoiceBackend,
+        callbacks: VoiceCallbacks,
+        latency_logger: LatencyLogger,
+    ) -> None:
+        self._live = live
+        self._fallback = fallback
+        self._callbacks = callbacks
+        self._latency_logger = latency_logger
+        self.active_name = "live"
+        self._active: VoiceBackend = live
+        self._latency_logger.log("voice_path_live", {}, 0.0)
+
+    def handle_live_failure(self, reason: str) -> None:
+        """Switch to fallback backend, notify UI with one line, and log active path."""
+        self.active_name = "fallback"
+        self._active = self._fallback
+        self._latency_logger.log("voice_path_fallback", {}, 0.0)
+        short = reason.splitlines()[0][:80]
+        self._callbacks.on_action(f"Live error ({short}); using fallback voice.")
+        self._callbacks.on_state("idle")
+
+    def start_listening(self) -> None:
+        self._active.start_listening()
+
+    def stop_speaking(self) -> None:
+        self._active.stop_speaking()
+
+    def close_session(self) -> None:
+        self._active.close_session()
+
+    @property
+    def is_speaking(self) -> bool:
+        return self._active.is_speaking
+
+
 def _select_voice_backend(
     config: DoomConfig,
     brain: DoomBrain,
@@ -55,12 +96,25 @@ def _select_voice_backend(
     from doom.voice.fallback import FallbackVoiceBackend
     from doom.voice.gemini_live import GeminiLiveBackend
 
+    fallback = FallbackVoiceBackend(config, brain, kill_switch, callbacks, latency_logger)
     choice = config.voice_backend.strip().lower()
-    if choice == "fallback":
-        return FallbackVoiceBackend(config, brain, kill_switch, callbacks, latency_logger)
-    if choice == "live" or (choice == "auto" and config.api_key):
-        return GeminiLiveBackend(config, registry, kill_switch, callbacks, latency_logger)
-    return FallbackVoiceBackend(config, brain, kill_switch, callbacks, latency_logger)
+    if choice == "fallback" or (choice == "auto" and not config.api_key):
+        latency_logger.log("voice_path_fallback", {}, 0.0)
+        return fallback
+    auto: AutoVoiceBackend | None = None
+    live = GeminiLiveBackend(
+        config,
+        registry,
+        kill_switch,
+        callbacks,
+        latency_logger,
+        on_failure=lambda err: auto.handle_live_failure(err) if auto else None,
+    )
+    if choice == "live":
+        latency_logger.log("voice_path_live", {}, 0.0)
+        return live
+    auto = AutoVoiceBackend(live, fallback, callbacks, latency_logger)
+    return auto
 
 
 def main(argv: list[str] | None = None) -> int:
