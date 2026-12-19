@@ -1,0 +1,19 @@
+# Secrets
+.env
+
+# Python / venv
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Logs & temporary files
+logs/
+*.log
+
+# Audio (never store audio)
+*.wav
+*.mp3
+*.pcm
+*.ogg
+*.flac

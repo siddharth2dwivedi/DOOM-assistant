@@ -1,0 +1,141 @@
+"""Load DOOM configuration from config.yaml and secrets from .env."""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+import yaml
+from dotenv import load_dotenv
+
+DEFAULT_CONFIG_PATH = Path(__file__).resolve().parent.parent / "config.yaml"
+DEFAULT_ENV_PATH = Path(__file__).resolve().parent.parent / ".env"
+
+
+@dataclass(frozen=True)
+class ModelTier:
+    """One routing tier in config.yaml (local rules or a Gemini model)."""
+
+    name: str
+    kind: str
+    enabled: bool = True
+    model_id: str | None = None
+
+
+@dataclass(frozen=True)
+class DoomConfig:
+    """Typed view over config.yaml plus GEMINI_API_KEY from .env."""
+
+    raw: dict[str, Any]
+    api_key: str | None
+    app_name: str
+    session_idle_timeout_seconds: int
+    max_reply_sentences: int
+    ptt_hotkey: str
+    kill_hotkey: str
+    api_version: str
+    live_model: str
+    tiers: list[ModelTier]
+    active_gemini_tier: str
+    max_retries_429: int
+    backoff_base_seconds: float
+    voice_backend: str
+    sample_rate: int
+    channels: int
+    kill_phrase: str
+    wake_word_enabled: bool
+    wake_word_model: str
+    wake_word_threshold: float
+    allowlist: set[str]
+    permissions: dict[str, str]
+    apps: dict[str, list[str]]
+    persona: str
+    ui_config: dict[str, Any] = field(default_factory=dict)
+
+    def get_active_gemini_model(self) -> str | None:
+        """Return the model_id for the active enabled Gemini tier, or None."""
+        for tier in self.tiers:
+            if tier.name == self.active_gemini_tier and tier.kind == "gemini" and tier.enabled:
+                return tier.model_id
+        for tier in self.tiers:
+            if tier.kind == "gemini" and tier.enabled and tier.model_id:
+                return tier.model_id
+        return None
+
+
+def load_config(
+    config_path: Path | None = None,
+    env_path: Path | None = None,
+    override_env: bool = False,
+) -> DoomConfig:
+    """Load config.yaml and .env into a DoomConfig instance."""
+    cfg_path = config_path or DEFAULT_CONFIG_PATH
+    if not cfg_path.exists():
+        raise FileNotFoundError(f"Config file not found: {cfg_path}")
+
+    target_env = env_path or DEFAULT_ENV_PATH
+    if target_env.exists():
+        load_dotenv(target_env, override=override_env)
+
+    with cfg_path.open("r", encoding="utf-8") as fh:
+        raw: dict[str, Any] = yaml.safe_load(fh) or {}
+
+    app_sec = raw.get("app", {})
+    hk_sec = raw.get("hotkeys", {})
+    models_sec = raw.get("models", {})
+    voice_sec = raw.get("voice", {})
+    wake_sec = raw.get("wake_word", {})
+
+    tiers = [
+        ModelTier(
+            name=str(t.get("name", "")),
+            kind=str(t.get("kind", "")),
+            enabled=bool(t.get("enabled", True)),
+            model_id=t.get("model_id"),
+        )
+        for t in models_sec.get("tiers", [])
+    ]
+
+    api_key = (os.getenv("GEMINI_API_KEY") or "").strip() or None
+
+    raw_apps = raw.get("apps", {})
+    apps: dict[str, list[str]] = {}
+    for name, value in raw_apps.items():
+        key = str(name).strip().lower()
+        if isinstance(value, list):
+            apps[key] = [str(part) for part in value]
+        else:
+            apps[key] = [str(value)]
+
+    raw_perms = raw.get("permissions", {})
+    permissions = {str(k): str(v).upper() for k, v in raw_perms.items()}
+
+    return DoomConfig(
+        raw=raw,
+        api_key=api_key,
+        app_name=str(app_sec.get("name", "DOOM")),
+        session_idle_timeout_seconds=int(app_sec.get("session_idle_timeout_seconds", 30)),
+        max_reply_sentences=int(app_sec.get("max_reply_sentences", 2)),
+        ptt_hotkey=str(hk_sec.get("push_to_talk", "<ctrl>+<alt>+<space>")),
+        kill_hotkey=str(hk_sec.get("kill_switch", "<ctrl>+<alt>+<esc>")),
+        api_version=str(models_sec.get("api_version", "v1beta")),
+        live_model=str(models_sec.get("live_model", "gemini-3.8-live")),
+        tiers=tiers,
+        active_gemini_tier=str(models_sec.get("active_gemini_tier", "small")),
+        max_retries_429=int(models_sec.get("max_retries_429", 3)),
+        backoff_base_seconds=float(models_sec.get("backoff_base_seconds", 1.5)),
+        voice_backend=str(voice_sec.get("backend", "auto")),
+        sample_rate=int(voice_sec.get("sample_rate", 16000)),
+        channels=int(voice_sec.get("channels", 1)),
+        kill_phrase=str(voice_sec.get("kill_phrase", "doom stop")).lower(),
+        wake_word_enabled=bool(wake_sec.get("enabled", False)),
+        wake_word_model=str(wake_sec.get("model_name", "hey_jarvis")),
+        wake_word_threshold=float(wake_sec.get("threshold", 0.5)),
+        allowlist={str(item) for item in raw.get("allowlist", [])},
+        permissions=permissions,
+        apps=apps,
+        persona=str(raw.get("persona", "")).strip(),
+        ui_config=dict(raw.get("ui", {})),
+    )
