@@ -52,6 +52,7 @@ class DoomConfig:
     permissions: dict[str, str]
     apps: dict[str, list[str]]
     persona: str
+    allowed_uri_schemes: set[str] = field(default_factory=set)
     ui_config: dict[str, Any] = field(default_factory=dict)
 
     def get_active_gemini_model(self) -> str | None:
@@ -137,5 +138,6 @@ def load_config(
         permissions=permissions,
         apps=apps,
         persona=str(raw.get("persona", "")).strip(),
+        allowed_uri_schemes={str(s).strip().lower().rstrip(":") for s in raw.get("allowed_uri_schemes", [])},
         ui_config=dict(raw.get("ui", {})),
     )

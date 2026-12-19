@@ -76,16 +76,29 @@ permissions:
   mute: REVERSIBLE
   undo_last: REVERSIBLE
 
-# Safe app name -> executable argument list (never passed to shell=True)
+# Allowed URI schemes for Store/protocol apps (only schemes listed here may launch via os.startfile)
+allowed_uri_schemes:
+  - spotify
+  - whatsapp
+  - ms-settings
+
+# Safe app name -> executable argument list or allowed URI (never passed to shell=True)
 apps:
   notepad: ["notepad.exe"]
   calculator: ["calc.exe"]
   calc: ["calc.exe"]
   paint: ["mspaint.exe"]
   explorer: ["explorer.exe"]
-  cmd: ["cmd.exe"]
-  browser: ["cmd.exe"]  # fallback overridden by open_url when given URL
+  file explorer: ["explorer.exe"]
   settings: ["ms-settings:"]
+  chrome: ["C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"]
+  edge: ["C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe"]
+  spotify: ["spotify:"]
+  whatsapp: ["whatsapp:"]
+  vscode: ["C:\\Program Files\\Microsoft VS Code\\Code.exe"]
+  vs code: ["C:\\Program Files\\Microsoft VS Code\\Code.exe"]
+  word: ["C:\\Program Files\\Microsoft Office\\root\\Office16\\WINWORD.EXE"]
+  excel: ["C:\\Program Files\\Microsoft Office\\root\\Office16\\EXCEL.EXE"]
 
 # Calm, formal, concise persona (<= 150 words)
 persona: >-

@@ -69,10 +69,13 @@ def create_tools(
         key = app_name.strip().lower()
         cmd = config.apps.get(key)
         if not cmd:
-            return {"ok": False, "error": f"App '{app_name}' is not in config.yaml apps map."}
+            return {"ok": False, "error": f"I don't know the app '{app_name}'. Add it in config.yaml."}
         target = cmd[0]
-        # URI schemes like ms-settings: must be opened via Windows shell association, not Popen.
+        # URI schemes (e.g. spotify:, whatsapp:, ms-settings:) only allowed if listed in config.yaml.
         if target.endswith(":"):
+            scheme = target[:-1].strip().lower()
+            if scheme not in config.allowed_uri_schemes:
+                return {"ok": False, "error": f"URI scheme '{scheme}:' is not allowed in config.yaml."}
             os.startfile(target)  # type: ignore[attr-defined]
         else:
             subprocess.Popen(cmd, shell=False)

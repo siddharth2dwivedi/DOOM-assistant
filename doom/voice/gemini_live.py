@@ -180,6 +180,10 @@ class GeminiLiveBackend(VoiceBackend):
                                     args = dict(getattr(fc, "args", None) or {})
                                     self.callbacks.on_action(f"Running {name}...")
                                     res = self.registry.dispatch(name, args)
+                                    # Always show outcome so UI never stays stuck on "Running <tool>..."
+                                    self.callbacks.on_action(
+                                        str(res.get("message") or res.get("error") or "Done.")
+                                    )
                                     responses.append(
                                         {
                                             "id": getattr(fc, "id", None),

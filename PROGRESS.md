@@ -1,8 +1,8 @@
 # DOOM Progress
 
 ## Status
-- **Done**: Recon, Plan, M1 (core + CLI + tests), M2 (voice backend + hotkeys + Live 1011 keepalive fix & auto-fallback), M3 (wake word flag), M4 (island UI + theme + README)
-- **Now**: Complete (verified `gemini-3.8-live` works with owner's real key; `faster-whisper` not installed because Live works)
+- **Done**: Recon, Plan, M1, M2 (+ Live 1011 fix & auto-fallback), M3 (wake word flag), M4 (island UI + README), detected apps map & URI allowlist
+- **Now**: Complete (all Phase 1 acceptance checks + detected app launches verified)
 - **Next**: Phase 2 (context awareness, editable local memory, Playwright browser tools)
 - **Blockers**: None (manual mic/speaker/UI checks remain for owner)
 

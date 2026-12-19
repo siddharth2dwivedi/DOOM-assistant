@@ -245,3 +245,29 @@ def test_fast_path_matches_offline_commands() -> None:
     assert match_fast_path("undo", apps) == ("undo_last", {})
     assert match_fast_path("what did you do today", apps) == ("action_summary", {})
     assert match_fast_path("open unknownapp", apps) is None
+
+
+def test_open_app_unknown_returns_friendly_message(tmp_path: Path) -> None:
+    _, _, _, _, _, _, registry, _ = _make_stack(tmp_path)
+    res = registry.dispatch("open_app", {"app_name": "fakeapp"})
+    assert res["ok"] is False
+    assert res["error"] == "I don't know the app 'fakeapp'. Add it in config.yaml."
+
+
+def test_open_app_uri_scheme_allowlist(tmp_path: Path) -> None:
+    cfg, logger, _, kill_switch, gate, undo_stack, _, undo_file = _make_stack(tmp_path)
+    custom_apps = dict(cfg.apps)
+    custom_apps["spotify"] = ["spotify:"]
+    custom_apps["baduri"] = ["evil:"]
+    custom_cfg = type(cfg)(**{**cfg.__dict__, "apps": custom_apps, "allowed_uri_schemes": {"spotify"}})
+    reg = ToolRegistry(custom_cfg.allowlist, custom_cfg.permissions, logger, gate, kill_switch)
+    register_default_tools(reg, custom_cfg, logger, undo_stack, undo_file=undo_file)
+
+    with patch("doom.tools.os.startfile") as mock_start:
+        ok = reg.dispatch("open_app", {"app_name": "spotify"})
+        assert ok["ok"] is True
+        mock_start.assert_called_once_with("spotify:")
+
+        blocked = reg.dispatch("open_app", {"app_name": "baduri"})
+        assert blocked["ok"] is False
+        assert "not allowed" in blocked["error"].lower()
