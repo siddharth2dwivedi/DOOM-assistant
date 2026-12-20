@@ -1,8 +1,8 @@
 # DOOM Progress
 
 ## Status
-- **Done**: Recon, Plan, M1, M2 (strict PTT `HybridVoiceBackend` default: Groq `whisper-large-v3-turbo` STT -> `gemini-3.5-flash-lite` brain -> local Windows SAPI TTS), M3 (wake word flag), M4 (island UI + README), detected apps map & URI allowlist
-- **Now**: Verified Groq STT (`326-466 ms`) + Gemini text function calling (`1.08-1.43 s` API; `4.4 ms` fast path) + SAPI init
+- **Done**: Recon, Plan, M1, M2 (strict PTT `HybridVoiceBackend` default: Groq `whisper-large-v3-turbo` STT -> `gemini-3.5-flash-lite` brain -> local Windows SAPI TTS + friendly Groq error reporting), M3 (wake word flag), M4 (island UI + README), detected apps map & URI allowlist
+- **Now**: Fixed silent Groq error swallow in `hybrid.py`; real Groq STT verified (`386.62 ms`)
 - **Next**: Phase 1.5 architecture plan (waiting approval) -> native media + `pywinauto` UIA agent loop
 - **Blockers**: None (manual mic/speaker PTT checks remain for owner)
 

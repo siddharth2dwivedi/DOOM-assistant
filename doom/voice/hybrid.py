@@ -33,6 +33,22 @@ def _pcm_to_wav_bytes(pcm_int16: Any, sample_rate: int) -> bytes:
     return buf.getvalue()
 
 
+def _friendly_groq_error(exc: Exception) -> str:
+    """Turn a Groq API exception into a short one-line user-friendly message."""
+    status = getattr(exc, "status_code", None)
+    msg = str(exc).lower()
+    if status == 401 or "invalid api key" in msg or "authentication" in msg:
+        return "Groq API key is invalid. Check GROQ_API_KEY in .env."
+    if status == 429 or "rate limit" in msg:
+        return "Groq rate limit reached (HTTP 429). Wait a few seconds and try again."
+    if status == 404 or "model_not_found" in msg or "does not exist" in msg:
+        return "Groq STT model not found. Check groq_whisper_model in config.yaml."
+    if any(tok in msg for tok in ("connection", "timeout", "timed out", "network", "dns", "connect")):
+        return "Groq network error. Check your internet connection."
+    first_line = str(exc).splitlines()[0][:100]
+    return f"Groq STT failed: {first_line}"
+
+
 class HybridVoiceBackend(VoiceBackend):
     """Toggle push-to-talk: press once to record, press again to stop and process."""
 
@@ -123,7 +139,7 @@ class HybridVoiceBackend(VoiceBackend):
         return " ".join(seg.text.strip() for seg in segments).strip()
 
     def _transcribe(self, audio_float32: Any, wav_bytes: bytes) -> tuple[str, str]:
-        """Try Groq Whisper first (when key set), else local faster-whisper."""
+        """Try Groq Whisper first (when key set); report real Groq error if fallback unavailable."""
         provider = self.config.stt_provider
         use_groq = provider == "groq" or (provider == "auto" and bool(self.config.groq_api_key))
         if use_groq:
@@ -131,9 +147,16 @@ class HybridVoiceBackend(VoiceBackend):
                 raise RuntimeError("GROQ_API_KEY is missing in .env.")
             try:
                 return self._transcribe_groq(wav_bytes), "groq_whisper"
-            except Exception:
+            except Exception as groq_exc:
+                friendly = _friendly_groq_error(groq_exc)
+                self.latency_logger.log("groq_stt_error", {}, 0.0)
                 if provider == "groq":
-                    raise
+                    raise RuntimeError(friendly) from groq_exc
+                # Only fall back silently to faster-whisper when it is actually installed.
+                try:
+                    return self._transcribe_local(audio_float32), "faster_whisper"
+                except ImportError as imp_exc:
+                    raise RuntimeError(friendly) from imp_exc
         return self._transcribe_local(audio_float32), "faster_whisper"
 
     def _run_turn(self) -> None:

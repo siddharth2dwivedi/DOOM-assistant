@@ -155,3 +155,29 @@ def test_hybrid_backend_default_and_strict_ptt_toggle(tmp_path: Path) -> None:
     backend._speaking = True
     backend.start_listening()
     assert backend.is_speaking is False
+
+
+def test_hybrid_reports_real_groq_error_instead_of_faster_whisper(tmp_path: Path) -> None:
+    import pytest
+    from unittest.mock import patch
+    from doom.voice.hybrid import HybridVoiceBackend, _friendly_groq_error
+
+    cfg = load_config()
+    cfg_with_key = type(cfg)(**{**cfg.__dict__, "groq_api_key": "fake_key", "stt_provider": "auto"})
+    ks = KillSwitch()
+    reg = ToolRegistry(set(), {}, ActionLogger(tmp_path / "a.jsonl"), ConfirmationGate(), ks)
+    lat = LatencyLogger(tmp_path / "l.jsonl")
+    brain = DoomBrain(cfg_with_key, reg, ks, lat)
+    backend = HybridVoiceBackend(cfg_with_key, brain, ks, latency_logger=lat)
+
+    class AuthError(Exception):
+        status_code = 401
+
+    assert "invalid" in _friendly_groq_error(AuthError("Invalid API key")).lower()
+
+    with patch.object(backend, "_transcribe_groq", side_effect=AuthError("Invalid API key")):
+        with patch.object(backend, "_transcribe_local", side_effect=ImportError("No module named faster_whisper")):
+            with pytest.raises(RuntimeError) as exc_info:
+                backend._transcribe(None, b"wav")
+    assert "invalid" in str(exc_info.value).lower()
+    assert "faster-whisper" not in str(exc_info.value).lower()
