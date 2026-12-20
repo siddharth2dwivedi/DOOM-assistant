@@ -186,7 +186,7 @@ def create_tools(
             },
         ),
         "open_url": (
-            "Open an https:// URL in the default browser.",
+            "Open a specific https:// URL ONLY when the user explicitly asks to open that URL. Never use as a substitute for app actions.",
             open_url,
             {
                 "type": "object",
@@ -195,7 +195,7 @@ def create_tools(
             },
         ),
         "search_web": (
-            "Search the web in the default browser.",
+            "Search the web ONLY when the user explicitly asks to search or look up information online. Never substitute for app actions like playing music or messaging.",
             search_web,
             {
                 "type": "object",

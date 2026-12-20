@@ -113,3 +113,33 @@ def test_agent_loop_respects_kill_switch_and_request_cap(tmp_path: Path) -> None
 
     ks.trigger("test")
     assert agent.run("anything") == "DOOM stopped."
+
+
+def test_play_song_does_not_substitute_search_web(tmp_path: Path) -> None:
+    from doom.tools import register_default_tools
+    from doom.undo import UndoStack
+
+    cfg, ks, _, logger, lat, reg = _make_agent_env(tmp_path)
+    register_default_tools(reg, cfg, logger, UndoStack(), undo_file=tmp_path / "undo.json")
+
+    # Verify persona and tool descriptions forbid substituting web search for actions.
+    assert "only" in cfg.persona.lower() and "search_web" in cfg.persona
+    assert "i can't do that yet" in cfg.persona.lower()
+    search_spec = next(t for t in reg.list_tools() if t.name == "search_web")
+    assert "never substitute" in search_spec.description.lower()
+
+    called_tools: list[str] = []
+
+    def tracking_dispatch(tool_name, args=None, **kwargs):
+        called_tools.append(tool_name)
+        return {"ok": True, "title": "Desktop", "sensitive": False}
+
+    def honest_planner(goal, history, obs):
+        return {"done": True, "reply": "I can't do that yet — I need direct Spotify playback control."}
+
+    agent = AgentLoop(cfg, reg, ks, lat, planner_fn=honest_planner)
+    with patch.object(reg, "dispatch", side_effect=tracking_dispatch):
+        reply = agent.run("play song Blinding Lights on Spotify")
+    assert "search_web" not in called_tools
+    assert "open_url" not in called_tools
+    assert "i can't do that yet" in reply.lower()

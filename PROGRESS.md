@@ -13,7 +13,7 @@
 - [x] M2: Voice backend (`HybridVoiceBackend` default strict PTT + optional `live`) + `pynput` hotkeys + barge-in + latency log
 - [x] M3: Wake word (`openwakeword`, "hey jarvis") behind `wake_word.enabled: false`
 - [x] M4: Island UI + `theme.py` + `README.md` + Hinglish walkthrough
-- [x] M1.5a: `doom/agent.py`, `doom/safety.py`, `doom/universal_tools.py` (28 tests passed; live verified Notepad typing, Spotify SMTC pause, confirmed Spotify close)
+- [x] M1.5a: `doom/agent.py`, `doom/safety.py`, `doom/universal_tools.py` (29 tests passed; tightened `search_web`/`open_url` descriptions & persona honesty rule)
 
 ## Roadmap (NOT Phase 1)
 - Phase 2: Context awareness (active window, selection, clipboard on request), editable local memory ("forget this"), Playwright browser tools.
