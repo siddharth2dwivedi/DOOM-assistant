@@ -11,7 +11,9 @@ from __future__ import annotations
 
 import asyncio
 import ctypes
+import difflib
 import io
+import time
 from typing import Any
 
 from doom.config import DoomConfig
@@ -161,6 +163,69 @@ async def _smtc_control_async(action: str, app_query: str = "") -> dict[str, Any
     return {"ok": True, "message": f"Sent '{act}' to media session '{source}'."}
 
 
+def _wait_for_window(title_query: str, timeout_s: float = 4.0) -> dict[str, Any] | None:
+    """Poll until a matching visible window appears (explicit wait-until-ready)."""
+    deadline = time.monotonic() + timeout_s
+    while time.monotonic() < deadline:
+        found = _find_window(title_query) or _find_window_by_process(title_query)
+        if found is not None:
+            return found
+        time.sleep(0.15)
+    return None
+
+
+def _match_element(win: Any, target_name: str, target_id: str) -> Any | None:
+    """Find best UIA element via exact id -> exact name -> substring -> fuzzy match."""
+    tn = target_name.strip().lower()
+    ti = target_id.strip().lower()
+    candidates: list[tuple[str, Any]] = []
+    for elem in win.descendants():
+        try:
+            info = elem.element_info
+            ename = (getattr(info, "name", "") or "").strip()
+            eid = (getattr(info, "automation_id", "") or "").strip()
+            if ti and eid.lower() == ti:
+                return elem
+            if tn and ename.lower() == tn:
+                return elem
+            if tn and ename:
+                candidates.append((ename, elem))
+        except Exception:
+            continue
+    if tn:
+        for ename, elem in candidates:
+            if tn in ename.lower():
+                return elem
+        names = [ename for ename, _ in candidates]
+        close = difflib.get_close_matches(target_name.strip(), names, n=1, cutoff=0.6)
+        if close:
+            picked = close[0]
+            for ename, elem in candidates:
+                if ename == picked:
+                    return elem
+    return None
+
+
+def _click_with_recovery(elem: Any) -> bool:
+    """Scroll into view, then try invoke -> click_input -> parent click fallback."""
+    try:
+        if hasattr(elem, "scroll_into_view"):
+            elem.scroll_into_view()
+    except Exception:
+        pass
+    for fn in (
+        lambda e: e.invoke(),
+        lambda e: e.click_input(),
+        lambda e: e.parent().click_input(),
+    ):
+        try:
+            fn(elem)
+            return True
+        except Exception:
+            continue
+    return False
+
+
 def _get_uia_window(window_title: str = "") -> Any:
     """Connect pywinauto UIA backend to target window or current foreground window."""
     from pywinauto import Desktop
@@ -234,7 +299,7 @@ def register_universal_tools(
         return {"ok": True, "title": title, "sensitive": sensitive, "warning": reason}
 
     def focus_window(title_query: str) -> dict[str, Any]:
-        match = _find_window(title_query)
+        match = _find_window(title_query) or _find_window_by_process(title_query) or _wait_for_window(title_query, timeout_s=3.0)
         if not match:
             return {"ok": False, "error": f"No visible window matches '{title_query}'."}
         hwnd = match["hwnd"]
@@ -286,16 +351,14 @@ def register_universal_tools(
             if not approved:
                 return {"ok": False, "error": "Action cancelled by user confirmation gate."}
 
-        target_name = name.strip().lower()
-        target_id = element_id.strip().lower()
-        for elem in win.descendants():
-            info = elem.element_info
-            ename = (getattr(info, "name", "") or "").strip().lower()
-            eid = (getattr(info, "automation_id", "") or "").strip().lower()
-            if (target_id and eid == target_id) or (target_name and target_name in ename):
-                elem.click_input()
-                return {"ok": True, "message": f"Clicked '{getattr(info, 'name', '') or eid}'."}
-        return {"ok": False, "error": f"Element not found (name='{name}', id='{element_id}')."}
+        elem = _match_element(win, name, element_id)
+        if elem is None:
+            return {"ok": False, "error": f"Element not found (name='{name}', id='{element_id}')."}
+        info = elem.element_info
+        clicked_label = getattr(info, "name", "") or getattr(info, "automation_id", "") or name
+        if _click_with_recovery(elem):
+            return {"ok": True, "message": f"Clicked '{clicked_label}'."}
+        return {"ok": False, "error": f"Found '{clicked_label}' but click failed after recovery attempts."}
 
     def type_text(text: str, window_title: str = "", press_enter: bool = False) -> dict[str, Any]:
         title = window_title.strip() or _get_foreground_title()
@@ -311,6 +374,18 @@ def register_universal_tools(
 
         if window_title.strip():
             focus_window(window_title)
+
+        # Prevent press_enter=True from silently sending messages in chat/mail windows.
+        if press_enter:
+            fg_now = _get_foreground_title().lower()
+            send_hints = ("whatsapp", "telegram", "slack", "discord", "mail", "gmail", "outlook", "messages", "chat")
+            if any(h in fg_now for h in send_hints) and "send" in config.confirm_labels:
+                approved = confirmation_gate.request(
+                    "type_text",
+                    {"window": _get_foreground_title()[:60], "text": text[:60], "reason": "Enter may send a message"},
+                )
+                if not approved:
+                    return {"ok": False, "error": "Send cancelled by user confirmation gate."}
 
         from pywinauto import keyboard
 
@@ -336,6 +411,18 @@ def register_universal_tools(
 
         if window_title.strip():
             focus_window(window_title)
+
+        # Prevent press_enter=True from silently sending messages in chat/mail windows.
+        if press_enter:
+            fg_now = _get_foreground_title().lower()
+            send_hints = ("whatsapp", "telegram", "slack", "discord", "mail", "gmail", "outlook", "messages", "chat")
+            if any(h in fg_now for h in send_hints) and "send" in config.confirm_labels:
+                approved = confirmation_gate.request(
+                    "type_text",
+                    {"window": _get_foreground_title()[:60], "text": text[:60], "reason": "Enter may send a message"},
+                )
+                if not approved:
+                    return {"ok": False, "error": "Send cancelled by user confirmation gate."}
 
         from pywinauto import keyboard
 

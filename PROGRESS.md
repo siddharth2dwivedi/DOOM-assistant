@@ -1,9 +1,9 @@
 # DOOM Progress
 
 ## Status
-- **Done**: M1–M4, M1.5a, config-driven `confirm_rules`, 1-sentence replies, separate `time_to_first_audio_ms` / `tts_total_ms` logging, Playwright CDP browser tools (dedicated `.doom_chrome_profile`, zero Chromium download)
-- **Now**: 30/30 unit tests pass; live Part C proof run completed (3 passed, 3 blocked/failed — see notes)
-- **Next**: Refine `sensitive_screen` check to scope to target window/page (not unrelated foreground window) so `browser_navigate` isn't blocked when another tab says login/password
+- **Done**: M1–M4, M1.5a, config-driven `confirm_rules`, Playwright CDP browser tools, generic Spotify skill, **OpenUltron Pilot patterns ported** (`THIRD_PARTY.md`, `doom/stop_watch.py`, fuzzy UIA + click recovery, wait-until-ready, max 8 screenshots, `press_enter` chat-send safety fix)
+- **Now**: 37/37 unit tests pass; 5 real proof runs completed (2 passed, 2 stopped by live mouse movement, 1 exposed & fixed `type_text(press_enter=True)` send-gate bypass)
+- **Next**: Re-run Calculator/Notepad/WhatsApp proof hands-off (without moving mouse)
 - **Blockers**: None
 
 ## Milestones

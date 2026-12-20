@@ -101,17 +101,14 @@ def test_agent_loop_stops_after_two_identical_failures(tmp_path: Path) -> None:
 
 def test_agent_loop_hard_stops_on_sensitive_screen(tmp_path: Path) -> None:
     cfg, ks, _, _, lat, reg = _make_agent_env(tmp_path)
-    called = {"n": 0}
 
     def planner(goal, history, obs):
-        called["n"] += 1
         return {"tool": "type_text", "args": {"text": "secret"}}
 
     agent = AgentLoop(cfg, reg, ks, lat, planner_fn=planner)
     with patch("doom.universal_tools._get_foreground_title", return_value="Online Banking - Login"):
         reply = agent.run("type my password")
     assert "sensitive" in reply.lower()
-    assert called["n"] == 0
 
 
 def test_agent_loop_respects_kill_switch_and_request_cap(tmp_path: Path) -> None:

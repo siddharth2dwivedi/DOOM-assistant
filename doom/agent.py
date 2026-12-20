@@ -20,8 +20,10 @@ from doom.config import DoomConfig
 from doom.killswitch import KillSwitch
 from doom.logger import LatencyLogger
 from doom.registry import ToolRegistry
+from doom.stop_watch import StopWatcher
 
 PlanFn = Callable[[str, list[dict[str, Any]], dict[str, Any]], dict[str, Any]]
+MAX_SCREENSHOTS_PER_RUN = 8
 
 
 class AgentLoop:
@@ -111,62 +113,86 @@ class AgentLoop:
         return {"done": True, "reply": text or "I could not complete that goal."}
 
     def run(self, goal: str) -> str:
-        """Run the observe-plan-act-verify loop for one spoken/typed goal."""
+        """Run the observe-plan-act-verify loop with Esc-twice/mouse stop and screenshot cap."""
         t_start = time.perf_counter()
         max_steps = self.config.agent_max_steps
         max_reqs = self.config.agent_max_gemini_requests
         reqs_used = 0
+        screenshots_used = 0
         history: list[dict[str, Any]] = []
         last_failure_sig: str | None = None
         same_failure_count = 0
 
-        for step_num in range(1, max_steps + 1):
-            if self.kill_switch.is_triggered:
-                return "DOOM stopped."
+        watcher = StopWatcher()
+        watcher.start()
+        acted = False
+        try:
+            for step_num in range(1, max_steps + 1):
+                if self.kill_switch.is_triggered:
+                    return "DOOM stopped."
+                stop_why = watcher.check_stopped() if acted else watcher.why
+                if stop_why:
+                    return stop_why
 
-            observation = self._compact_observe()
-            if observation.get("sensitive"):
-                return "Sensitive screen detected. Stopped for safety."
+                observation = self._compact_observe()
+                # Do not block browser/app launches because an UNRELATED foreground window
+                # is sensitive; per-tool safety guards check the actual target window/page.
+                if reqs_used >= max_reqs:
+                    return "Reached the Gemini request cap for this command."
 
-            if reqs_used >= max_reqs:
-                return "Reached the Gemini request cap for this command."
+                reqs_used += 1
+                plan_fn = self._planner_fn or self._plan_with_gemini
+                try:
+                    decision = plan_fn(goal, history, observation)
+                except Exception as exc:
+                    return f"Could not plan next step: {str(exc).splitlines()[0][:100]}"
 
-            reqs_used += 1
-            plan_fn = self._planner_fn or self._plan_with_gemini
-            try:
-                decision = plan_fn(goal, history, observation)
-            except Exception as exc:
-                return f"Could not plan next step: {str(exc).splitlines()[0][:100]}"
+                if self.kill_switch.is_triggered:
+                    return "DOOM stopped."
+                stop_why = watcher.check_stopped() if acted else watcher.why
+                if stop_why:
+                    return stop_why
 
-            if self.kill_switch.is_triggered:
-                return "DOOM stopped."
+                if decision.get("done"):
+                    self.latency_logger.log("agent_loop", {"steps": float(step_num), "reqs": float(reqs_used)}, (time.perf_counter() - t_start) * 1000.0)
+                    return str(decision.get("reply") or "Done.")
 
-            if decision.get("done"):
-                self.latency_logger.log("agent_loop", {"steps": float(step_num), "reqs": float(reqs_used)}, (time.perf_counter() - t_start) * 1000.0)
-                return str(decision.get("reply") or "Done.")
+                tool_name = str(decision.get("tool") or "").strip()
+                args = dict(decision.get("args") or {})
+                if not tool_name:
+                    return "I am stuck and need one short clarification."
 
-            tool_name = str(decision.get("tool") or "").strip()
-            args = dict(decision.get("args") or {})
-            if not tool_name:
-                return "I am stuck and need one short clarification."
+                # Enforce max 8 screenshots per command (last resort for unnamed icons).
+                if tool_name == "screenshot_observe":
+                    if screenshots_used >= MAX_SCREENSHOTS_PER_RUN:
+                        return "Reached the screenshot limit for this command."
+                    screenshots_used += 1
 
-            result = self.registry.dispatch(tool_name, args)
-            if result.get("sensitive_stop"):
-                return str(result.get("error") or "Sensitive screen detected. Stopped for safety.")
+                if tool_name == "press_keys" and "esc" in str(args.get("keys", "")).lower():
+                    watcher.silence_esc(0.5)
 
-            ok = bool(result.get("ok", False))
-            summary = str(result.get("message") or result.get("error") or "")
-            history.append({"step": step_num, "tool": tool_name, "args": args, "ok": ok, "data": summary[:160]})
+                result = self.registry.dispatch(tool_name, args)
+                acted = True
+                watcher.mark_cursor()
 
-            if not ok:
-                sig = f"{tool_name}:{args}:{summary[:80]}"
-                if sig == last_failure_sig:
-                    same_failure_count += 1
-                else:
-                    last_failure_sig = sig
-                    same_failure_count = 1
-                if same_failure_count >= 2:
-                    return f"Stopped after 2 identical failures on {tool_name}: {summary}"
+                if result.get("sensitive_stop"):
+                    return str(result.get("error") or "Sensitive screen detected. Stopped for safety.")
 
-        self.latency_logger.log("agent_max_steps", {"steps": float(max_steps), "reqs": float(reqs_used)}, (time.perf_counter() - t_start) * 1000.0)
-        return "Reached max steps before verifying the goal."
+                ok = bool(result.get("ok", False))
+                summary = str(result.get("message") or result.get("error") or "")
+                history.append({"step": step_num, "tool": tool_name, "args": args, "ok": ok, "data": summary[:160]})
+
+                if not ok:
+                    sig = f"{tool_name}:{args}:{summary[:80]}"
+                    if sig == last_failure_sig:
+                        same_failure_count += 1
+                    else:
+                        last_failure_sig = sig
+                        same_failure_count = 1
+                    if same_failure_count >= 2:
+                        return f"Stopped after 2 identical failures on {tool_name}: {summary}"
+
+            self.latency_logger.log("agent_max_steps", {"steps": float(max_steps), "reqs": float(reqs_used)}, (time.perf_counter() - t_start) * 1000.0)
+            return "Reached max steps before verifying the goal."
+        finally:
+            watcher.close()
