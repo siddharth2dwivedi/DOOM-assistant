@@ -1,10 +1,10 @@
 # DOOM Progress
 
 ## Status
-- **Done**: Recon, Plan, M1, M2 (+ strict PTT `HybridVoiceBackend` default, optional `live`), M3 (wake word flag), M4 (island UI + README), detected apps map & URI allowlist
-- **Now**: Strict PTT hybrid voice active; waiting on owner's `GROQ_API_KEY` in `.env` (optional) and manual mic/speaker test
+- **Done**: Recon, Plan, M1, M2 (strict PTT `HybridVoiceBackend` default: Groq `whisper-large-v3-turbo` STT -> `gemini-3.5-flash-lite` brain -> local Windows SAPI TTS), M3 (wake word flag), M4 (island UI + README), detected apps map & URI allowlist
+- **Now**: Verified Groq STT (`326-466 ms`) + Gemini text function calling (`1.08-1.43 s` API; `4.4 ms` fast path) + SAPI init
 - **Next**: Phase 1.5 architecture plan (waiting approval) -> native media + `pywinauto` UIA agent loop
-- **Blockers**: `GROQ_API_KEY` not in `.env` yet (Groq Whisper live call unverified); `faster-whisper` not installed yet (`~55 MB` wheels + `~145 MB` model)
+- **Blockers**: None (manual mic/speaker PTT checks remain for owner)
 
 ## Milestones
 - [x] Recon (Windows 11, 7.28 GB RAM, Python 3.14.7, Git 2.56.1, PyPI cp314 wheels)
