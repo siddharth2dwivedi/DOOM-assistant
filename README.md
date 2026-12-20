@@ -17,7 +17,7 @@ Copy-Item .env.example .env   # add GEMINI_API_KEY (and optional GROQ_API_KEY / 
 ## `.env` Keys (never commit `.env`)
 - `GEMINI_API_KEY`: Required for agent planning, function calling, and optional Live API.
 - `GROQ_API_KEY`: Fast push-to-talk STT (`whisper-large-v3-turbo`, `~326–466 ms`).
-- `NVIDIA_API_KEY`: Optional fallback provider slot (`config.yaml` tier `fallback`, disabled by default).
+- `NVIDIA_API_KEY`: Optional fallback provider (`config.yaml` tiers `fallback` + `fallback_2`). **Privacy note**: with the NVIDIA fallback on, command text goes to NVIDIA (`integrate.api.nvidia.com`).
 
 ## Key `config.yaml` Options
 - `voice.backend`: `"hybrid"` (default strict PTT), `"live"` (optional Gemini Live), `"fallback"`.

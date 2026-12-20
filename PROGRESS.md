@@ -1,8 +1,8 @@
 # DOOM Progress
 
 ## Status
-- **Done**: M1–M4, M1.5a, Pilot port, WebView2 HUD, Part 2 (context + memory), Part 3 (plugins + MCP + router), NVIDIA Nemotron fallback (`5/5`, `1542 ms`), **Hands-free voice (`openWakeWord` verified on Python 3.14 + silence endpointing + half-duplex) & Siri-like 60 fps layered sine-wave HUD**
-- **Now**: Complete (49/49 unit tests passing; zero new dependencies added)
+- **Done**: M1–M4, M1.5a, Pilot port, WebView2 HUD, Part 2 (context + memory), Part 3 (plugins + MCP + router), **NVIDIA Nemotron dual-fallback (`super-vl-120b` + `lightning-30b`, 19/20 each on 20-cmd bench, 10s timeout)**, Hands-free voice (`openWakeWord` verified on Python 3.14) & Siri-like 60 fps HUD waves
+- **Now**: Complete (49/49 unit tests green; Gemini-off failover proof verified opening Calculator via Nemotron)
 - **Next**: Owner manual eye/ear checks (wave smoothness, false triggers with music, echo/cooldown)
 - **Blockers**: `gemini-2.5-computer-use-preview-10-2025` returns `429 RESOURCE_EXHAUSTED` on free-tier `GEMINI_API_KEY`
 

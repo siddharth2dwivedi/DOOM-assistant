@@ -60,6 +60,12 @@ models:
     - name: fallback
       kind: nvidia
       model_id: "nvidia/nemotron-3.5-super-vl-120b-a12b"
+      timeout_seconds: 10
+      enabled: true
+    - name: fallback_2
+      kind: nvidia
+      model_id: "nvidia/nemotron-3.5-lightning-30b-a3b"
+      timeout_seconds: 10
       enabled: true
   active_gemini_tier: "small"
   max_retries_429: 3

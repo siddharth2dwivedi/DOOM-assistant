@@ -119,13 +119,18 @@ class AgentLoop:
         text = (getattr(response, "text", None) or "").strip()
         return {"done": True, "reply": text or "I could not complete that goal."}
 
-    def _get_nvidia_fallback_model(self) -> str | None:
+    def _get_nvidia_fallback_models(self) -> list[str]:
         if not getattr(self.config, "nvidia_api_key", None):
-            return None
-        for t in self.config.tiers:
-            if t.name == "fallback" and t.kind == "nvidia" and t.enabled and t.model_id:
-                return t.model_id
-        return None
+            return []
+        return [
+            t.model_id
+            for t in self.config.tiers
+            if t.kind == "nvidia" and t.enabled and t.model_id
+        ]
+
+    def _get_nvidia_fallback_model(self) -> str | None:
+        models = self._get_nvidia_fallback_models()
+        return models[0] if models else None
 
     def _plan_with_nvidia(
         self,
@@ -136,8 +141,8 @@ class AgentLoop:
         """Fallback planner using NVIDIA OpenAI-compatible chat completions API."""
         import httpx
 
-        model_id = self._get_nvidia_fallback_model()
-        if not model_id:
+        models = self._get_nvidia_fallback_models()
+        if not models:
             raise RuntimeError("NVIDIA fallback not configured.")
 
         tools = [
@@ -162,7 +167,7 @@ class AgentLoop:
             "If the goal is completed and verified, reply in 1 short sentence."
         )
         body = {
-            "model": model_id,
+            "model": models[0],
             "messages": [
                 {"role": "system", "content": self.config.persona},
                 {"role": "user", "content": prompt},
@@ -175,22 +180,35 @@ class AgentLoop:
             "Authorization": f"Bearer {self.config.nvidia_api_key}",
             "Content-Type": "application/json",
         }
-        resp = httpx.post(
-            "https://integrate.api.nvidia.com/v1/chat/completions",
-            headers=headers,
-            json=body,
-            timeout=30,
-        )
-        resp.raise_for_status()
-        msg = resp.json()["choices"][0]["message"]
-        tcs = msg.get("tool_calls") or []
-        if tcs:
-            fn = tcs[0]["function"]
-            raw_args = fn.get("arguments") or "{}"
-            args = json.loads(raw_args) if isinstance(raw_args, str) else dict(raw_args)
-            return {"tool": str(fn.get("name", "")), "args": args}
-        text = str(msg.get("content") or "").strip()
-        return {"done": True, "reply": text or "I could not complete that goal."}
+        last_exc: Exception | None = None
+        for idx, model_id in enumerate(models):
+            body["model"] = model_id
+            try:
+                resp = httpx.post(
+                    "https://integrate.api.nvidia.com/v1/chat/completions",
+                    headers=headers,
+                    json=body,
+                    timeout=10.0,
+                )
+                if resp.status_code == 404 and idx + 1 < len(models):
+                    last_exc = RuntimeError(f"HTTP 404 on {model_id}")
+                    continue
+                resp.raise_for_status()
+                msg = resp.json()["choices"][0]["message"]
+                tcs = msg.get("tool_calls") or []
+                if tcs:
+                    fn = tcs[0]["function"]
+                    raw_args = fn.get("arguments") or "{}"
+                    args = json.loads(raw_args) if isinstance(raw_args, str) else dict(raw_args)
+                    return {"tool": str(fn.get("name", "")), "args": args, "provider": model_id}
+                text = str(msg.get("content") or "").strip()
+                return {"done": True, "reply": text or "I could not complete that goal.", "provider": model_id}
+            except (httpx.TimeoutException, httpx.HTTPStatusError) as exc:
+                last_exc = exc
+                if idx + 1 < len(models):
+                    continue
+                raise
+        raise last_exc or RuntimeError("All NVIDIA fallback models failed.")
 
     def run(self, goal: str) -> str:
         """Run the observe-plan-act-verify loop with Esc-twice/mouse stop and screenshot cap."""
