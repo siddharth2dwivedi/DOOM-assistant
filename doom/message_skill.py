@@ -24,21 +24,8 @@ from doom.config import DoomConfig
 from doom.permissions import ConfirmationGate
 from doom.registry import ToolRegistry
 from doom.safety import is_sensitive_screen
+from doom.text_output import insert_text, normalize_text, sanitize_query
 from doom.universal_tools import _find_window, _find_window_by_process, _wait_for_window
-
-
-def _escape_send_keys(text: str) -> str:
-    escape_map = {
-        "{": "{{}",
-        "}": "{}}",
-        "+": "{+}",
-        "^": "{^}",
-        "%": "{%}",
-        "~": "{~}",
-        "(": "{(}",
-        ")": "{)}",
-    }
-    return "".join(escape_map.get(ch, ch) for ch in text)
 
 
 def pick_chat_match(target_name: str, candidates: list[str]) -> tuple[str, list[str]]:
@@ -172,7 +159,7 @@ def _send_via_uia(
         search_box.set_focus()
     time.sleep(0.15)
     keyboard.send_keys("^a{BACKSPACE}", pause=0.02)
-    keyboard.send_keys(_escape_send_keys(recipient), with_spaces=True, pause=0.01)
+    insert_text(sanitize_query(recipient))
     time.sleep(0.8)
 
     # Collect compact candidate chat names ONLY (never log message previews/bodies).
@@ -264,13 +251,15 @@ def _send_via_uia(
         except Exception:
             continue
 
+    normalized_message = normalize_text(message_text)
     if msg_box is not None:
         try:
             msg_box.click_input()
         except Exception:
             msg_box.set_focus()
         time.sleep(0.15)
-        keyboard.send_keys(_escape_send_keys(message_text), with_spaces=True, pause=0.01)
+        # chat_multiline=True uses Shift+Enter for newlines so chat apps NEVER send before confirmation.
+        insert_text(normalized_message, chat_multiline=True)
 
     # Clean timestamp suffix for display in the confirmation prompt
     clean_recipient = re.sub(r"\s+\d{1,2}:\d{2}\s*(?:am|pm)?\s*$", "", chosen, flags=re.IGNORECASE).strip() or chosen
@@ -280,14 +269,14 @@ def _send_via_uia(
     # MANDATORY confirmation gate showing exact recipient name and exact message text.
     approved = confirmation_gate.request(
         "send_message_by_name",
-        {"app": app_label, "recipient": display_recipient, "message": message_text},
+        {"app": app_label, "recipient": display_recipient, "message": normalized_message},
     )
     if not approved:
         return {
             "ok": False,
             "error": f"Message to {display_recipient} cancelled.",
             "recipient": display_recipient,
-            "message_preview": message_text,
+            "message_preview": normalized_message,
         }
 
     # Click Send button (preferred) or press Enter only AFTER explicit confirmation.

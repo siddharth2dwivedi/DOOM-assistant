@@ -360,7 +360,14 @@ def register_universal_tools(
             return {"ok": True, "message": f"Clicked '{clicked_label}'."}
         return {"ok": False, "error": f"Found '{clicked_label}' but click failed after recovery attempts."}
 
-    def type_text(text: str, window_title: str = "", press_enter: bool = False) -> dict[str, Any]:
+    def type_text(
+        text: str,
+        window_title: str = "",
+        press_enter: bool = False,
+        allow_placeholders: bool = False,
+    ) -> dict[str, Any]:
+        from doom.text_output import find_placeholders, insert_text, normalize_text
+
         title = window_title.strip() or _get_foreground_title()
         sensitive, reason = is_sensitive_screen(title)
         if sensitive:
@@ -372,6 +379,16 @@ def register_universal_tools(
         if fg_sens:
             return {"ok": False, "error": fg_reason, "sensitive_stop": True}
 
+        normalized = normalize_text(text)
+        if not allow_placeholders:
+            placeholders = find_placeholders(normalized)
+            if placeholders:
+                return {
+                    "ok": False,
+                    "error": f"Missing details for placeholders: {', '.join(placeholders[:4])}. Please provide them before I write.",
+                    "placeholders": placeholders,
+                }
+
         if window_title.strip():
             focus_window(window_title)
 
@@ -382,29 +399,21 @@ def register_universal_tools(
             if any(h in fg_now for h in send_hints) and "send" in config.confirm_labels:
                 approved = confirmation_gate.request(
                     "type_text",
-                    {"window": _get_foreground_title()[:60], "text": text[:60], "reason": "Enter may send a message"},
+                    {"window": _get_foreground_title()[:60], "text": normalized[:60], "reason": "Enter may send a message"},
                 )
                 if not approved:
                     return {"ok": False, "error": "Send cancelled by user confirmation gate."}
 
-        from pywinauto import keyboard
-
-        # Escape pywinauto send_keys metacharacters (+ = Shift, ^ = Ctrl, % = Alt, etc.)
-        escape_map = {
-            "{": "{{}",
-            "}": "{}}",
-            "+": "{+}",
-            "^": "{^}",
-            "%": "{%}",
-            "~": "{~}",
-            "(": "{(}",
-            ")": "{)}",
-        }
-        escaped = "".join(escape_map.get(ch, ch) for ch in text)
-        keyboard.send_keys(escaped, with_spaces=True, pause=0.01)
+        res = insert_text(normalized)
         if press_enter:
+            from pywinauto import keyboard
+
             keyboard.send_keys("{ENTER}")
-        return {"ok": True, "message": f"Typed '{text[:60]}' into '{_get_foreground_title() or title}'."}
+        return {
+            "ok": True,
+            "method": res["method"],
+            "message": f"Typed into '{_get_foreground_title() or title}' ({res['method']}).",
+        }
 
     def press_keys(keys: str, window_title: str = "") -> dict[str, Any]:
         title = window_title.strip() or _get_foreground_title()

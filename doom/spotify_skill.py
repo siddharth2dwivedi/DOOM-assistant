@@ -228,7 +228,9 @@ def _click_play_in_spotify(query: str, kind: str) -> bool:
 
 def play_on_spotify(config: DoomConfig, query: str, kind: str = "top") -> dict[str, Any]:
     """Generic Spotify search + play + SMTC PLAYING verification."""
-    cleaned_query = " ".join((query or "").strip().split())
+    from doom.text_output import sanitize_query
+
+    cleaned_query = sanitize_query(query)
     if not cleaned_query:
         return {"ok": False, "error": "Playback query cannot be empty."}
     if "spotify" not in config.allowed_uri_schemes:

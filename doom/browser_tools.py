@@ -186,10 +186,25 @@ def register_browser_tools(
                     input_type = locator.get_attribute("type") or ""
                     if input_type.lower() == "password":
                         return {"ok": False, "error": "Password field detected. Stopped for safety.", "sensitive_stop": True}
-                    locator.fill(text, timeout=5000)
+                    from doom.text_output import normalize_text
+
+                    clean_text = normalize_text(text)
+                    locator.fill(clean_text, timeout=5000)
+                    readback = ""
+                    verified = None
+                    try:
+                        readback = locator.input_value(timeout=1500)
+                        verified = (clean_text in readback)
+                    except Exception:
+                        pass
                     if press_enter:
                         locator.press("Enter")
-                    return {"ok": True, "message": f"Typed '{text[:50]}' into '{target_label}'."}
+                    return {
+                        "ok": True,
+                        "verified": verified,
+                        "readback": readback[:120],
+                        "message": f"Typed '{clean_text[:50]}' into '{target_label}'.",
+                    }
             except Exception:
                 continue
         return {"ok": False, "error": f"Could not find input matching '{target_label}'."}
