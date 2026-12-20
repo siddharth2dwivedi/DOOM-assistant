@@ -111,12 +111,17 @@ def _select_voice_backend(
     kill_switch: KillSwitch,
     callbacks: VoiceCallbacks,
     latency_logger: LatencyLogger,
+    event_bus: object | None = None,
 ) -> VoiceBackend:
     from doom.voice.fallback import FallbackVoiceBackend
     from doom.voice.gemini_live import GeminiLiveBackend
+    from doom.voice.handsfree import HandsFreeVoiceBackend
     from doom.voice.hybrid import HybridVoiceBackend
 
     choice = config.voice_backend.strip().lower()
+    if choice == "handsfree":
+        latency_logger.log("voice_path_handsfree", {}, 0.0)
+        return HandsFreeVoiceBackend(config, brain, kill_switch, callbacks, latency_logger, event_bus=event_bus)
     if choice == "hybrid":
         latency_logger.log("voice_path_hybrid", {}, 0.0)
         return HybridVoiceBackend(config, brain, kill_switch, callbacks, latency_logger)
@@ -209,7 +214,7 @@ def main(argv: list[str] | None = None) -> int:
         on_level=bus.set_level,
         on_error=lambda msg: (bus.set_state("error"), bus.set_error(msg)),
     )
-    backend = _select_voice_backend(config, brain, registry, kill_switch, callbacks, latency_logger)
+    backend = _select_voice_backend(config, brain, registry, kill_switch, callbacks, latency_logger, event_bus=bus)
     if not use_hud:
         ui_obj._on_wake_click = backend.start_listening  # type: ignore[attr-defined]
         ui_obj._on_kill_click = lambda: kill_switch.trigger("ui")  # type: ignore[attr-defined]

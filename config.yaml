@@ -66,8 +66,8 @@ models:
   backoff_base_seconds: 1.5
 
 voice:
-  backend: "hybrid"  # "hybrid" (strict PTT: Groq/local STT -> brain -> local TTS), "live" (optional Gemini Live), "fallback"
-  push_to_talk_mode: "toggle"  # press hotkey to start mic, press again to stop & process (no VAD, no spoken status phrases)
+  backend: "handsfree"  # "handsfree" (wake word -> silence endpoint -> Groq STT -> brain -> TTS), "hybrid" (PTT), "live" (optional)
+  push_to_talk_mode: "toggle"  # hotkey fallback (Ctrl+Alt+Space) still works
   sample_rate: 16000
   channels: 1
   kill_phrase: "doom stop"
@@ -76,6 +76,11 @@ voice:
   fallback_whisper_model: "base"
   fallback_whisper_compute_type: "int8"
   max_record_seconds: 15
+  silence_seconds: 1.5
+  max_listen_seconds: 15
+  no_speech_timeout_seconds: 5
+  energy_threshold: 0.015
+  post_speech_cooldown_seconds: 0.6
 
 plugins:
   enabled: []  # List plugin names from plugins/*.py to enable (all disabled by default)
@@ -83,7 +88,7 @@ plugins:
 mcp_servers: []  # Add MCP stdio servers here: {name, enabled, command, args, tools}
 
 wake_word:
-  enabled: false
+  enabled: true
   model_name: "hey_jarvis"
   threshold: 0.5
 
@@ -91,7 +96,7 @@ ui:
   enabled: true
   mode: "hud"  # "hud" (pywebview WebView2) or "island" (CustomTkinter fallback)
   auto_hide_fullscreen: true
-  max_fps: 30
+  max_fps: 60
   pilot_cursor: false
   pill_width: 140
   pill_height: 30

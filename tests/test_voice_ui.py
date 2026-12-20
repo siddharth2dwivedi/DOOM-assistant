@@ -18,9 +18,10 @@ from doom.voice.hotkeys import HotkeyManager
 from doom.voice.wakeword import WakeWordListener
 
 
-def test_wake_word_disabled_by_default() -> None:
+def test_wake_word_configured_for_handsfree() -> None:
     cfg = load_config()
-    assert cfg.wake_word_enabled is False
+    assert cfg.wake_word_enabled is True
+    assert cfg.wake_word_model == "hey_jarvis"
     called = False
 
     def on_wake() -> None:
@@ -132,11 +133,10 @@ def test_auto_voice_falls_back_on_live_failure(tmp_path: Path) -> None:
     assert "voice_path_fallback" in log_text
 
 
-def test_hybrid_backend_default_and_strict_ptt_toggle(tmp_path: Path) -> None:
+def test_hybrid_backend_strict_ptt_toggle(tmp_path: Path) -> None:
     from doom.voice.hybrid import HybridVoiceBackend
 
     cfg = load_config()
-    assert cfg.voice_backend == "hybrid"
     assert cfg.groq_whisper_model == "whisper-large-v3-turbo"
 
     ks = KillSwitch()

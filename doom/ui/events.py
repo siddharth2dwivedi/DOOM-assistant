@@ -70,3 +70,6 @@ class UIEventBus:
 
     def set_cursor(self, x: int, y: int, visible: bool = True) -> None:
         self.emit("cursor", x=x, y=y, visible=visible)
+
+    def set_silence_progress(self, value: float) -> None:
+        self.emit("silence", value=max(0.0, min(1.0, float(value))))

@@ -69,6 +69,11 @@ class DoomConfig:
     browser_profile_dir: str = ".doom_chrome_profile"
     browser_chrome_exe: str = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
     nvidia_api_key: str | None = None
+    silence_seconds: float = 1.5
+    max_listen_seconds: float = 15.0
+    no_speech_timeout_seconds: float = 5.0
+    energy_threshold: float = 0.015
+    post_speech_cooldown_seconds: float = 0.6
 
     def get_active_gemini_model(self) -> str | None:
         """Return the model_id for the active enabled Gemini tier, or None."""
@@ -175,4 +180,9 @@ def load_config(
         browser_cdp_url=str(browser_sec.get("cdp_url", "http://127.0.0.1:9222")),
         browser_profile_dir=str(browser_sec.get("profile_dir", ".doom_chrome_profile")),
         browser_chrome_exe=str(browser_sec.get("chrome_exe", r"C:\Program Files\Google\Chrome\Application\chrome.exe")),
+        silence_seconds=float(voice_sec.get("silence_seconds", 1.5)),
+        max_listen_seconds=float(voice_sec.get("max_listen_seconds", 15.0)),
+        no_speech_timeout_seconds=float(voice_sec.get("no_speech_timeout_seconds", 5.0)),
+        energy_threshold=float(voice_sec.get("energy_threshold", 0.015)),
+        post_speech_cooldown_seconds=float(voice_sec.get("post_speech_cooldown_seconds", 0.6)),
     )

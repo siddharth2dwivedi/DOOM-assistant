@@ -22,92 +22,86 @@
     align-items: center;
     padding-top: 4px;
   }
-  /* Angular chamfered dark-monarch shell (original design) */
   .shell {
     background: var(--panel);
     border: 1px solid var(--steel);
     clip-path: polygon(12px 0, calc(100% - 12px) 0, 100% 12px, 100% calc(100% - 12px), calc(100% - 12px) 100%, 12px 100%, 0 calc(100% - 12px), 0 12px);
-    box-shadow: inset 0 0 14px rgba(25, 179, 107, 0.16);
-    transition: width 160ms ease, height 160ms ease, border-color 140ms ease, box-shadow 140ms ease;
-    width: 196px;
-    padding: 6px 12px;
+    box-shadow: inset 0 0 16px rgba(25, 179, 107, 0.14);
+    transition: width 180ms ease, border-color 150ms ease, box-shadow 150ms ease;
+    width: 210px;
+    padding: 6px 12px 8px;
     overflow: hidden;
   }
-  .shell.expanded {
-    width: 440px;
-    padding: 10px 14px 12px;
-  }
-  .shell.state-listening, .shell.state-thinking {
+  .shell.expanded { width: 450px; padding: 10px 14px 12px; }
+  .shell.state-wake, .shell.state-listening, .shell.state-thinking, .shell.state-speaking {
     border-color: var(--glow);
-    box-shadow: inset 0 0 20px rgba(61, 255, 154, 0.24);
+    box-shadow: inset 0 0 22px rgba(61, 255, 154, 0.24);
   }
   .shell.state-confirm {
     border-color: var(--gold);
-    box-shadow: inset 0 0 20px rgba(201, 162, 39, 0.28);
+    box-shadow: inset 0 0 22px rgba(201, 162, 39, 0.28);
   }
   .shell.state-error {
     border-color: var(--danger);
-    box-shadow: inset 0 0 20px rgba(214, 69, 69, 0.30);
+    box-shadow: inset 0 0 22px rgba(214, 69, 69, 0.30);
   }
   .top-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    height: 30px;
-  }
-  .brand {
-    display: flex;
-    align-items: center;
-    gap: 9px;
-  }
-  #orb {
-    width: 30px;
-    height: 30px;
-    display: block;
+    height: 24px;
   }
   .wordmark {
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 700;
     letter-spacing: 0.42em;
     color: var(--emerald);
   }
-  .state-listening .wordmark, .state-thinking .wordmark { color: var(--glow); }
+  .state-wake .wordmark, .state-listening .wordmark, .state-thinking .wordmark, .state-speaking .wordmark { color: var(--glow); }
   .state-confirm .wordmark { color: var(--gold); }
   .state-error .wordmark { color: var(--danger); }
   .badge {
-    font-size: 10px;
+    font-size: 9px;
     font-weight: 600;
-    letter-spacing: 0.14em;
+    letter-spacing: 0.16em;
     color: var(--steel);
     text-transform: uppercase;
   }
+  /* Siri-like flowing layered sine-wave strip */
+  #wave {
+    width: 100%;
+    height: 40px;
+    display: block;
+    margin-top: 2px;
+  }
+  .shell.state-idle #wave { height: 22px; }
   .details {
     display: none;
-    margin-top: 8px;
-    padding-top: 8px;
+    margin-top: 4px;
+    padding-top: 6px;
     border-top: 1px solid var(--gunmetal);
   }
   .shell.expanded .details { display: block; }
   .transcript {
     font-size: 11px;
     color: var(--steel);
-    min-height: 15px;
+    min-height: 14px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
   .step-text {
-    margin-top: 4px;
+    margin-top: 3px;
     font-size: 12px;
     color: var(--text);
-    line-height: 1.35;
-    max-height: 44px;
+    line-height: 1.3;
+    max-height: 36px;
     overflow: hidden;
   }
   .actions {
     display: none;
-    margin-top: 10px;
+    margin-top: 8px;
     gap: 8px;
   }
   .shell.state-confirm .actions { display: flex; }
@@ -120,27 +114,18 @@
     cursor: pointer;
     clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
   }
-  .btn-confirm {
-    background: var(--gold);
-    border-color: var(--gold);
-    color: var(--void);
-  }
-  .btn-cancel {
-    background: var(--gunmetal);
-    color: var(--text);
-  }
+  .btn-confirm { background: var(--gold); border-color: var(--gold); color: var(--void); }
+  .btn-cancel { background: var(--gunmetal); color: var(--text); }
 </style>
 </head>
 <body>
 <div class="hud-wrap">
   <div id="shell" class="shell state-idle">
     <div class="top-row">
-      <div class="brand">
-        <canvas id="orb" width="60" height="60"></canvas>
-        <div class="wordmark">DOOM</div>
-      </div>
+      <div class="wordmark">DOOM</div>
       <div id="badge" class="badge"></div>
     </div>
+    <canvas id="wave" width="840" height="80"></canvas>
     <div class="details">
       <div id="transcript" class="transcript"></div>
       <div id="step" class="step-text"></div>
@@ -157,15 +142,17 @@
   const badge = document.getElementById("badge");
   const transcriptEl = document.getElementById("transcript");
   const stepEl = document.getElementById("step");
-  const canvas = document.getElementById("orb");
+  const canvas = document.getElementById("wave");
   const ctx = canvas.getContext("2d");
 
   let state = "idle";
-  let level = 0;
+  let targetLevel = 0;
+  let smoothLevel = 0;
+  let silenceProgress = 0; // 0..1 countdown cue (waves calm down before acting)
   let paused = false;
   let phase = 0;
   let lastFrame = 0;
-  let frameIntervalMs = 33; // ~30 fps cap
+  let frameIntervalMs = 16; // ~60 fps cap
   let css = {};
 
   window.doomApplyTheme = function(vars, maxFps) {
@@ -178,9 +165,7 @@
     }
   };
 
-  window.doomSetPaused = function(val) {
-    paused = !!val;
-  };
+  window.doomSetPaused = function(val) { paused = !!val; };
 
   window.doomEvent = function(kind, data) {
     data = data || {};
@@ -188,16 +173,17 @@
       state = data.value || "idle";
       shell.className = "shell state-" + state + (state !== "idle" ? " expanded" : "");
       badge.textContent = state === "idle" ? "" : state.toUpperCase();
+      if (state !== "listening") silenceProgress = 0;
     } else if (kind === "transcript") {
       transcriptEl.textContent = data.text || "";
-    } else if (kind === "step") {
-      stepEl.textContent = data.text || "";
-    } else if (kind === "reply") {
+    } else if (kind === "step" || kind === "reply") {
       stepEl.textContent = data.text || "";
     } else if (kind === "error") {
       stepEl.textContent = data.message || "";
     } else if (kind === "level") {
-      level = Math.max(0, Math.min(1, Number(data.value) || 0));
+      targetLevel = Math.max(0, Math.min(1, Number(data.value) || 0));
+    } else if (kind === "silence") {
+      silenceProgress = Math.max(0, Math.min(1, Number(data.value) || 0));
     }
   };
 
@@ -207,55 +193,90 @@
     }
   }
 
-  function stateColor() {
-    if (state === "listening" || state === "thinking") return css["--glow"] || "#3DFF9A";
-    if (state === "confirm") return css["--gold"] || "#C9A227";
-    if (state === "error") return css["--danger"] || "#D64545";
-    return css["--emerald"] || "#19B36B";
+  function stateColors() {
+    const em = css["--emerald"] || "#19B36B";
+    const gl = css["--glow"] || "#3DFF9A";
+    const gd = css["--gold"] || "#C9A227";
+    const dn = css["--danger"] || "#D64545";
+    if (state === "confirm") return [gd, gd, em];
+    if (state === "error") return [dn, dn, css["--steel"] || "#9AA8A3"];
+    if (state === "wake" || state === "listening" || state === "speaking") return [gl, em, gl];
+    return [em, em, css["--steel"] || "#9AA8A3"];
   }
 
-  function drawOrb(ts) {
-    requestAnimationFrame(drawOrb);
+  function drawFrame(ts) {
+    requestAnimationFrame(drawFrame);
     if (paused || ts - lastFrame < frameIntervalMs) return;
     lastFrame = ts;
-    phase += 0.08;
+
+    // Smooth easing on mic/speech energy level
+    smoothLevel += (targetLevel - smoothLevel) * 0.22;
+    const speed = state === "thinking" ? 0.045 : (state === "idle" ? 0.025 : 0.095);
+    phase += speed;
 
     const w = canvas.width, h = canvas.height;
-    const cx = w / 2, cy = h / 2;
+    const cy = h / 2;
     ctx.clearRect(0, 0, w, h);
 
-    const col = stateColor();
-    // Dark core
-    ctx.beginPath();
-    ctx.arc(cx, cy, 11, 0, Math.PI * 2);
-    ctx.fillStyle = css["--void"] || "#070B09";
-    ctx.fill();
+    const colors = stateColors();
+    const calmFactor = state === "listening" ? (1.0 - silenceProgress * 0.78) : 1.0;
 
-    // Inner glow core
-    const pulse = state === "idle" ? 0.55 + 0.35 * Math.sin(phase * 0.65) : 0.85 + 0.15 * Math.sin(phase * 2.2);
-    const coreR = state === "listening" ? 7 + level * 7 : 6 + 2 * pulse;
-    ctx.beginPath();
-    ctx.arc(cx, cy, coreR, 0, Math.PI * 2);
-    ctx.fillStyle = col;
-    ctx.globalAlpha = pulse;
-    ctx.fill();
+    if (state === "thinking") {
+      // Waves slow and gather into a pulsing core
+      const r = 10 + 7 * (0.5 + 0.5 * Math.sin(phase * 3.0));
+      ctx.beginPath();
+      ctx.arc(w / 2, cy, r, 0, Math.PI * 2);
+      ctx.fillStyle = colors[0];
+      ctx.globalAlpha = 0.85;
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(w / 2, cy, r + 10, 0, Math.PI * 2);
+      ctx.strokeStyle = colors[1];
+      ctx.lineWidth = 2;
+      ctx.globalAlpha = 0.45;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      return;
+    }
+
+    // Layered Siri-like sine waves with Gaussian center envelope
+    const baseAmp =
+      state === "idle" ? 4.5 :
+      state === "wake" ? 24 :
+      state === "confirm" || state === "error" ? 10 :
+      (10 + smoothLevel * 28) * calmFactor;
+
+    const layers = [
+      { freq: 0.013, phaseMul: 1.0, ampMul: 1.0, alpha: 0.85, width: 3.0 },
+      { freq: 0.019, phaseMul: -1.3, ampMul: 0.7, alpha: 0.55, width: 2.2 },
+      { freq: 0.009, phaseMul: 0.7, ampMul: 0.5, alpha: 0.38, width: 1.8 },
+    ];
+
+    layers.forEach((L, idx) => {
+      ctx.beginPath();
+      for (let x = 0; x <= w; x += 6) {
+        const norm = (x - w / 2) / (w / 2);
+        const env = Math.exp(-norm * norm * 3.2);
+        const y = cy + Math.sin(x * L.freq + phase * L.phaseMul * 2.2 + idx) * baseAmp * L.ampMul * env;
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = colors[idx % colors.length];
+      ctx.globalAlpha = L.alpha;
+      ctx.lineWidth = L.width;
+      ctx.stroke();
+    });
     ctx.globalAlpha = 1;
 
-    // Angular segmented chamfer ring
-    const segs = 6;
-    const rot = state === "thinking" ? phase * 1.4 : (state === "listening" ? phase * 0.35 : 0);
-    ctx.strokeStyle = col;
-    ctx.lineWidth = state === "idle" ? 2 : 3;
-    for (let i = 0; i < segs; i++) {
-      const a0 = rot + (i * Math.PI * 2) / segs + 0.14;
-      const a1 = rot + ((i + 1) * Math.PI * 2) / segs - 0.14;
-      ctx.beginPath();
-      const ringR = state === "speaking" ? 20 + 4 * Math.sin(phase * 2.4 + i) : 21;
-      ctx.arc(cx, cy, ringR, a0, a1);
-      ctx.stroke();
+    // Subtle silence countdown cue bar along bottom edge when listening
+    if (state === "listening" && silenceProgress > 0.02) {
+      ctx.fillStyle = colors[0];
+      ctx.globalAlpha = 0.55;
+      ctx.fillRect(0, h - 3, w * (1 - silenceProgress), 3);
+      ctx.globalAlpha = 1;
     }
   }
-  requestAnimationFrame(drawOrb);
+  requestAnimationFrame(drawFrame);
 </script>
 </body>
 </html>
