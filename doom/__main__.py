@@ -95,9 +95,14 @@ def _select_voice_backend(
 ) -> VoiceBackend:
     from doom.voice.fallback import FallbackVoiceBackend
     from doom.voice.gemini_live import GeminiLiveBackend
+    from doom.voice.hybrid import HybridVoiceBackend
+
+    choice = config.voice_backend.strip().lower()
+    if choice == "hybrid":
+        latency_logger.log("voice_path_hybrid", {}, 0.0)
+        return HybridVoiceBackend(config, brain, kill_switch, callbacks, latency_logger)
 
     fallback = FallbackVoiceBackend(config, brain, kill_switch, callbacks, latency_logger)
-    choice = config.voice_backend.strip().lower()
     if choice == "fallback" or (choice == "auto" and not config.api_key):
         latency_logger.log("voice_path_fallback", {}, 0.0)
         return fallback

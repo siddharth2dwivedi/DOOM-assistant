@@ -1,10 +1,10 @@
 # DOOM Progress
 
 ## Status
-- **Done**: Recon, Plan, M1, M2 (+ Live 1011 fix & auto-fallback), M3 (wake word flag), M4 (island UI + README), detected apps map & URI allowlist
-- **Now**: Complete (all Phase 1 acceptance checks + detected app launches verified)
-- **Next**: Phase 2 (context awareness, editable local memory, Playwright browser tools)
-- **Blockers**: None (manual mic/speaker/UI checks remain for owner)
+- **Done**: Recon, Plan, M1, M2 (+ strict PTT `HybridVoiceBackend` default, optional `live`), M3 (wake word flag), M4 (island UI + README), detected apps map & URI allowlist
+- **Now**: Strict PTT hybrid voice active; waiting on owner's `GROQ_API_KEY` in `.env` (optional) and manual mic/speaker test
+- **Next**: Phase 1.5 architecture plan (waiting approval) -> native media + `pywinauto` UIA agent loop
+- **Blockers**: `GROQ_API_KEY` not in `.env` yet (Groq Whisper live call unverified); `faster-whisper` not installed yet (`~55 MB` wheels + `~145 MB` model)
 
 ## Milestones
 - [x] Recon (Windows 11, 7.28 GB RAM, Python 3.14.7, Git 2.56.1, PyPI cp314 wheels)

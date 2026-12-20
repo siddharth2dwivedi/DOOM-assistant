@@ -130,3 +130,28 @@ def test_auto_voice_falls_back_on_live_failure(tmp_path: Path) -> None:
     log_text = lat_path.read_text(encoding="utf-8")
     assert "voice_path_live" in log_text
     assert "voice_path_fallback" in log_text
+
+
+def test_hybrid_backend_default_and_strict_ptt_toggle(tmp_path: Path) -> None:
+    from doom.voice.hybrid import HybridVoiceBackend
+
+    cfg = load_config()
+    assert cfg.voice_backend == "hybrid"
+    assert cfg.groq_whisper_model == "whisper-large-v3-turbo"
+
+    ks = KillSwitch()
+    reg = ToolRegistry(set(), {}, ActionLogger(tmp_path / "a.jsonl"), ConfirmationGate(), ks)
+    lat = LatencyLogger(tmp_path / "l.jsonl")
+    brain = DoomBrain(cfg, reg, ks, lat)
+    backend = HybridVoiceBackend(cfg, brain, ks, latency_logger=lat)
+
+    # Pressing hotkey while recording sets stop flag (strict toggle, no VAD loop).
+    backend._recording = True
+    backend.start_listening()
+    assert backend._stop_record.is_set() is True
+
+    # Pressing hotkey while speaking interrupts speech immediately.
+    backend._recording = False
+    backend._speaking = True
+    backend.start_listening()
+    assert backend.is_speaking is False

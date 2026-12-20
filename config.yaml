@@ -31,12 +31,16 @@ models:
   backoff_base_seconds: 1.5
 
 voice:
-  backend: "auto"  # "auto" (live -> fallback), "live", "fallback"
+  backend: "hybrid"  # "hybrid" (strict PTT: Groq/local STT -> brain -> local TTS), "live" (optional Gemini Live), "fallback"
+  push_to_talk_mode: "toggle"  # press hotkey to start mic, press again to stop & process (no VAD, no spoken status phrases)
   sample_rate: 16000
   channels: 1
   kill_phrase: "doom stop"
+  stt_provider: "auto"  # "auto" (Groq if GROQ_API_KEY set, else faster-whisper), "groq", "local"
+  groq_whisper_model: "whisper-large-v3-turbo"
   fallback_whisper_model: "base"
   fallback_whisper_compute_type: "int8"
+  max_record_seconds: 15
 
 wake_word:
   enabled: false

@@ -45,6 +45,10 @@ class DoomConfig:
     sample_rate: int
     channels: int
     kill_phrase: str
+    stt_provider: str
+    groq_whisper_model: str
+    max_record_seconds: int
+    groq_api_key: str | None
     wake_word_enabled: bool
     wake_word_model: str
     wake_word_threshold: float
@@ -100,6 +104,7 @@ def load_config(
     ]
 
     api_key = (os.getenv("GEMINI_API_KEY") or "").strip() or None
+    groq_api_key = (os.getenv("GROQ_API_KEY") or "").strip() or None
 
     raw_apps = raw.get("apps", {})
     apps: dict[str, list[str]] = {}
@@ -127,10 +132,14 @@ def load_config(
         active_gemini_tier=str(models_sec.get("active_gemini_tier", "small")),
         max_retries_429=int(models_sec.get("max_retries_429", 3)),
         backoff_base_seconds=float(models_sec.get("backoff_base_seconds", 1.5)),
-        voice_backend=str(voice_sec.get("backend", "auto")),
+        voice_backend=str(voice_sec.get("backend", "hybrid")),
         sample_rate=int(voice_sec.get("sample_rate", 16000)),
         channels=int(voice_sec.get("channels", 1)),
         kill_phrase=str(voice_sec.get("kill_phrase", "doom stop")).lower(),
+        stt_provider=str(voice_sec.get("stt_provider", "auto")).lower(),
+        groq_whisper_model=str(voice_sec.get("groq_whisper_model", "whisper-large-v3-turbo")),
+        max_record_seconds=int(voice_sec.get("max_record_seconds", 15)),
+        groq_api_key=groq_api_key,
         wake_word_enabled=bool(wake_sec.get("enabled", False)),
         wake_word_model=str(wake_sec.get("model_name", "hey_jarvis")),
         wake_word_threshold=float(wake_sec.get("threshold", 0.5)),
