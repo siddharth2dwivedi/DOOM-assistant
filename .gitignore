@@ -10,6 +10,7 @@ __pycache__/
 # Logs & temporary files
 logs/
 *.log
+.doom_chrome_profile/
 
 # Audio (never store audio)
 *.wav

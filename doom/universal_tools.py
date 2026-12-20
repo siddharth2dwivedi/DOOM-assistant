@@ -260,7 +260,7 @@ def register_universal_tools(
             return {"ok": False, "error": reason, "sensitive_stop": True}
 
         label_to_check = f"{name} {element_id}".strip()
-        need_confirm, kw = needs_confirmation_for_label(label_to_check)
+        need_confirm, kw = needs_confirmation_for_label(label_to_check, config.confirm_labels)
         if need_confirm:
             approved = confirmation_gate.request(
                 "click_element",
@@ -308,7 +308,7 @@ def register_universal_tools(
         if sensitive:
             return {"ok": False, "error": reason, "sensitive_stop": True}
 
-        need_confirm, c_reason = needs_confirmation_for_keys(keys, title)
+        need_confirm, c_reason = needs_confirmation_for_keys(keys, title, config.confirm_keys)
         if need_confirm:
             approved = confirmation_gate.request(
                 "press_keys",
@@ -344,11 +344,18 @@ def register_universal_tools(
         if not matched:
             return {"ok": False, "error": f"No running process found for '{process_name}'."}
 
-        # Check unsaved indicator on matching windows for clear confirmation text.
+        # Confirm close_app ONLY when unsaved work is detected (driven by config.yaml confirm_rules).
         win = _find_window(target)
         win_title = win["title"] if win else process_name
-        note = " (may have unsaved work)" if has_unsaved_indicator(win_title) else ""
-        # Registry already enforces IRREVERSIBLE confirmation gate on close_app.
+        unsaved = has_unsaved_indicator(win_title)
+        if config.confirm_close_only_if_unsaved and unsaved:
+            approved = confirmation_gate.request(
+                "close_app",
+                {"process_name": process_name, "window": win_title, "reason": "May have unsaved work"},
+            )
+            if not approved:
+                return {"ok": False, "error": "Close cancelled by user."}
+
         closed = 0
         for proc in matched:
             try:
@@ -358,7 +365,7 @@ def register_universal_tools(
                 pass
         if closed == 0:
             return {"ok": False, "error": f"Could not close '{process_name}' (access denied or exited)."}
-        return {"ok": True, "message": f"Closed {closed} '{target}' process(es){note}."}
+        return {"ok": True, "message": f"Closed {target}."}
 
     def media_list_sessions() -> dict[str, Any]:
         sessions = asyncio.run(_smtc_list_sessions_async())
@@ -449,7 +456,7 @@ def register_universal_tools(
         ),
         (
             "close_app",
-            "Close a running application generically by process name (requires confirmation).",
+            "Close a running application generically by process name (confirms only if unsaved work is detected).",
             close_app,
             {"type": "object", "properties": {"process_name": {"type": "string"}}, "required": ["process_name"]},
         ),

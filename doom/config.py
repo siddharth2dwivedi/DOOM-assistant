@@ -58,10 +58,16 @@ class DoomConfig:
     persona: str
     allowed_uri_schemes: set[str] = field(default_factory=set)
     ui_config: dict[str, Any] = field(default_factory=dict)
-    agent_max_steps: int = 8
-    agent_max_gemini_requests: int = 8
+    agent_max_steps: int = 10
+    agent_max_gemini_requests: int = 10
     agent_step_timeout_seconds: int = 10
     agent_max_ui_elements: int = 40
+    confirm_labels: list[str] = field(default_factory=lambda: ["send", "delete", "remove", "pay", "buy", "purchase", "uninstall", "erase", "format", "transfer"])
+    confirm_keys: set[str] = field(default_factory=lambda: {"ctrl+shift+delete", "shift+delete"})
+    confirm_close_only_if_unsaved: bool = True
+    browser_cdp_url: str = "http://127.0.0.1:9222"
+    browser_profile_dir: str = ".doom_chrome_profile"
+    browser_chrome_exe: str = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
 
     def get_active_gemini_model(self) -> str | None:
         """Return the model_id for the active enabled Gemini tier, or None."""
@@ -97,6 +103,8 @@ def load_config(
     voice_sec = raw.get("voice", {})
     wake_sec = raw.get("wake_word", {})
     agent_sec = raw.get("agent", {})
+    browser_sec = raw.get("browser", {})
+    confirm_sec = raw.get("confirm_rules", {})
 
     tiers = [
         ModelTier(
@@ -154,8 +162,14 @@ def load_config(
         persona=str(raw.get("persona", "")).strip(),
         allowed_uri_schemes={str(s).strip().lower().rstrip(":") for s in raw.get("allowed_uri_schemes", [])},
         ui_config=dict(raw.get("ui", {})),
-        agent_max_steps=int(agent_sec.get("max_steps", 8)),
-        agent_max_gemini_requests=int(agent_sec.get("max_gemini_requests_per_command", 8)),
+        agent_max_steps=int(agent_sec.get("max_steps", 10)),
+        agent_max_gemini_requests=int(agent_sec.get("max_gemini_requests_per_command", 10)),
         agent_step_timeout_seconds=int(agent_sec.get("step_timeout_seconds", 10)),
         agent_max_ui_elements=int(agent_sec.get("max_ui_elements", 40)),
+        confirm_labels=[str(x).strip().lower() for x in confirm_sec.get("labels", ["send", "delete", "remove", "pay", "buy", "purchase", "uninstall", "erase", "format", "transfer"])],
+        confirm_keys={str(x).strip().lower().replace(" ", "") for x in confirm_sec.get("keys", ["ctrl+shift+delete", "shift+delete"])},
+        confirm_close_only_if_unsaved=bool(confirm_sec.get("confirm_close_only_if_unsaved", True)),
+        browser_cdp_url=str(browser_sec.get("cdp_url", "http://127.0.0.1:9222")),
+        browser_profile_dir=str(browser_sec.get("profile_dir", ".doom_chrome_profile")),
+        browser_chrome_exe=str(browser_sec.get("chrome_exe", r"C:\Program Files\Google\Chrome\Application\chrome.exe")),
     )

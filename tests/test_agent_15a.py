@@ -41,27 +41,41 @@ def test_sensitive_screen_detection() -> None:
 
 def test_generic_confirmation_rules() -> None:
     assert needs_confirmation_for_label("Send message")[0] is True
-    assert needs_confirmation_for_label("Submit order")[0] is True
     assert needs_confirmation_for_label("Delete file")[0] is True
     assert needs_confirmation_for_label("Pay now")[0] is True
     assert needs_confirmation_for_label("Buy item")[0] is True
-    assert needs_confirmation_for_label("Confirm transfer")[0] is True
     assert needs_confirmation_for_label("Uninstall app")[0] is True
     assert needs_confirmation_for_label("Play")[0] is False
 
-    assert needs_confirmation_for_keys("alt+f4", "Doc")[0] is True
+    assert needs_confirmation_for_keys("ctrl+shift+delete", "Chrome")[0] is True
     assert needs_confirmation_for_keys("ctrl+w", "*Untitled - Notepad")[0] is True
+    assert needs_confirmation_for_keys("ctrl+w", "YouTube - Chrome")[0] is False
     assert needs_confirmation_for_keys("ctrl+c", "Notepad")[0] is False
     assert has_unsaved_indicator("*Untitled - Notepad") is True
 
 
-def test_close_app_requires_confirmation_gate(tmp_path: Path) -> None:
+def test_close_app_confirms_only_when_unsaved(tmp_path: Path) -> None:
+    import psutil
     cfg, _, gate, _, _, reg = _make_agent_env(tmp_path)
-    assert resolve_permission("close_app", cfg.permissions) == PermissionLevel.IRREVERSIBLE
+    assert resolve_permission("close_app", cfg.permissions) == PermissionLevel.REVERSIBLE
+
+    class FakeProc:
+        info = {"pid": 1234, "name": "notepad.exe"}
+        def terminate(self):
+            pass
+
     gate.set_handler(lambda name, args: False)
-    denied = reg.dispatch("close_app", {"process_name": "spotify"})
-    assert denied["ok"] is False
-    assert "cancelled" in denied["error"].lower()
+    with patch.object(psutil, "process_iter", return_value=[FakeProc()]):
+        # Unsaved indicator '*' -> MUST ask confirmation (and fail when denied)
+        with patch("doom.universal_tools._find_window", return_value={"title": "*Untitled - Notepad", "hwnd": 1, "pid": 1234}):
+            denied = reg.dispatch("close_app", {"process_name": "notepad"})
+            assert denied["ok"] is False
+            assert "cancelled" in denied["error"].lower()
+
+        # Normal window (no unsaved marker) -> closes WITHOUT asking confirmation
+        with patch("doom.universal_tools._find_window", return_value={"title": "Spotify Premium", "hwnd": 2, "pid": 1234}):
+            ok = reg.dispatch("close_app", {"process_name": "notepad"})
+            assert ok["ok"] is True
 
 
 def test_agent_loop_stops_after_two_identical_failures(tmp_path: Path) -> None:
@@ -143,3 +157,13 @@ def test_play_song_does_not_substitute_search_web(tmp_path: Path) -> None:
     assert "search_web" not in called_tools
     assert "open_url" not in called_tools
     assert "i can't do that yet" in reply.lower()
+
+
+def test_browser_tools_https_only(tmp_path: Path) -> None:
+    from doom.browser_tools import register_browser_tools
+
+    cfg, _, gate, _, _, reg = _make_agent_env(tmp_path)
+    register_browser_tools(reg, cfg, gate)
+    bad = reg.dispatch("browser_navigate", {"url": "http://example.com"})
+    assert bad["ok"] is False
+    assert "https" in bad["error"].lower()

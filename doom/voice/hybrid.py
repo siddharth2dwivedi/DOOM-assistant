@@ -240,14 +240,24 @@ class HybridVoiceBackend(VoiceBackend):
             self.callbacks.on_state("idle")
             return
 
-        # Local TTS stage (no spoken status phrases, only the actual reply)
+        # Local TTS stage (speak immediately; log time_to_first_audio separately from total playback)
         self._speaking = True
         self._stop_speech.clear()
         self.callbacks.on_state("speaking")
         try:
             t_tts = time.perf_counter()
-            _speak_sapi(reply, self._stop_speech)
-            stages["tts"] = (time.perf_counter() - t_tts) * 1000.0
+            import comtypes.client
+
+            voice = comtypes.client.CreateObject("SAPI.SpVoice")
+            voice.Speak(reply, 1)  # SVSFlagsAsync
+            stages["time_to_first_audio_ms"] = (time.perf_counter() - t_after_rec) * 1000.0
+            while not self._stop_speech.is_set():
+                if voice.Status.RunningState == 1:
+                    break
+                time.sleep(0.04)
+            if self._stop_speech.is_set():
+                voice.Speak("", 2)
+            stages["tts_total_ms"] = (time.perf_counter() - t_tts) * 1000.0
         finally:
             self._speaking = False
             total_ms = (time.perf_counter() - t_after_rec) * 1000.0

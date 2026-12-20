@@ -19,6 +19,7 @@ winrt-runtime==4.2.1
 winrt-windows-media-control>=4!10.0.28000.3231
 mss==10.2.0
 pillow==13.0.0
+playwright==1.66.1
 
 # Optional (install only if needed):
 # faster-whisper==1.2.1   # fallback STT when Gemini Live API is unavailable

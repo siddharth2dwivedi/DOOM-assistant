@@ -1,19 +1,19 @@
 # DOOM Progress
 
 ## Status
-- **Done**: Recon, Plan, M1, M2 (strict PTT hybrid: Groq STT -> `gemini-3.5-flash-lite` -> SAPI TTS), M3 (wake word flag), M4 (island UI + README), **M1.5a (general agent loop + universal tools + generic safety)**
-- **Now**: Stopping after M1.5a — waiting for owner approval before Phase 2A (Playwright browser work)
-- **Next**: Phase 2A (Playwright DOM browser agent) after approval
+- **Done**: M1–M4, M1.5a, config-driven `confirm_rules`, 1-sentence replies, separate `time_to_first_audio_ms` / `tts_total_ms` logging, Playwright CDP browser tools (dedicated `.doom_chrome_profile`, zero Chromium download)
+- **Now**: 30/30 unit tests pass; live Part C proof run completed (3 passed, 3 blocked/failed — see notes)
+- **Next**: Refine `sensitive_screen` check to scope to target window/page (not unrelated foreground window) so `browser_navigate` isn't blocked when another tab says login/password
 - **Blockers**: None
 
 ## Milestones
 - [x] Recon (Windows 11, 7.28 GB RAM, Python 3.14.7, Git 2.56.1, PyPI cp314 wheels)
 - [x] Implementation Plan approved
 - [x] M1: Core logic + config + fast path + permissions + gate + kill switch + log + undo + CLI + tests (12 passed, 30.55 MB RAM)
-- [x] M2: Voice backend (`HybridVoiceBackend` default strict PTT + optional `live`) + `pynput` hotkeys + barge-in + latency log
+- [x] M2: Voice backend (`HybridVoiceBackend` default strict PTT + optional `live`) + `pynput` hotkeys + barge-in + separate `time_to_first_audio_ms` / `tts_total_ms` log
 - [x] M3: Wake word (`openwakeword`, "hey jarvis") behind `wake_word.enabled: false`
 - [x] M4: Island UI + `theme.py` + `README.md` + Hinglish walkthrough
-- [x] M1.5a: `doom/agent.py`, `doom/safety.py`, `doom/universal_tools.py` (29 tests passed; tightened `search_web`/`open_url` descriptions & persona honesty rule)
+- [x] M1.5a + Phase 2A base: `doom/agent.py`, `doom/safety.py` (config-driven), `doom/universal_tools.py`, `doom/browser_tools.py` (Playwright CDP, 30 tests passed)
 
 ## Roadmap (NOT Phase 1)
 - Phase 2: Context awareness (active window, selection, clipboard on request), editable local memory ("forget this"), Playwright browser tools.
