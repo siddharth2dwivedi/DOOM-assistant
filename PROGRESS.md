@@ -1,9 +1,9 @@
 # DOOM Progress
 
 ## Status
-- **Done**: M1–M4, M1.5a, config-driven `confirm_rules`, Playwright CDP browser tools, generic Spotify skill, **OpenUltron Pilot patterns ported** (`THIRD_PARTY.md`, `doom/stop_watch.py`, fuzzy UIA + click recovery, wait-until-ready, max 8 screenshots, `press_enter` chat-send safety fix)
-- **Now**: 37/37 unit tests pass; 5 real proof runs completed (2 passed, 2 stopped by live mouse movement, 1 exposed & fixed `type_text(press_enter=True)` send-gate bypass)
-- **Next**: Re-run Calculator/Notepad/WhatsApp proof hands-off (without moving mouse)
+- **Done**: M1–M4, M1.5a, config-driven `confirm_rules`, Playwright CDP browser tools, generic Spotify skill, OpenUltron Pilot port, **WebView2 DOOM HUD (`pywebview` + `UIEventBus` + `AGENTS.md`)**
+- **Now**: 40/40 unit tests pass; WebView2 HUD wired behind `UIEventBus` with `theme.py` CSS vars, click-through idle orb, fullscreen auto-hide/pause, and 30 fps cap
+- **Next**: Manual visual checks of HUD/click-through/pilot cursor & hands-off Calculator/Notepad/WhatsApp proof
 - **Blockers**: None
 
 ## Milestones

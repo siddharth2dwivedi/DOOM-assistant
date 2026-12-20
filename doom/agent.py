@@ -36,12 +36,14 @@ class AgentLoop:
         kill_switch: KillSwitch,
         latency_logger: LatencyLogger | None = None,
         planner_fn: PlanFn | None = None,
+        event_bus: Any | None = None,
     ) -> None:
         self.config = config
         self.registry = registry
         self.kill_switch = kill_switch
         self.latency_logger = latency_logger or LatencyLogger()
         self._planner_fn = planner_fn
+        self._event_bus = event_bus
         self._client: Any | None = None
 
     def _get_client(self) -> Any:
@@ -171,9 +173,16 @@ class AgentLoop:
                 if tool_name == "press_keys" and "esc" in str(args.get("keys", "")).lower():
                     watcher.silence_esc(0.5)
 
+                if self._event_bus is not None:
+                    self._event_bus.set_state("thinking")
+                    self._event_bus.set_step(step_num, f"Step {step_num}: {tool_name}...")
+
                 result = self.registry.dispatch(tool_name, args)
                 acted = True
                 watcher.mark_cursor()
+
+                if self._event_bus is not None:
+                    self._event_bus.set_step(step_num, str(result.get("message") or result.get("error") or ""))
 
                 if result.get("sensitive_stop"):
                     return str(result.get("error") or "Sensitive screen detected. Stopped for safety.")

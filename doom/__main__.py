@@ -146,26 +146,61 @@ def main(argv: list[str] | None = None) -> int:
         print(reply)
         return 0
 
-    from doom.ui.island import DoomIsland
+    from doom.ui.events import UIEventBus
     from doom.voice.hotkeys import HotkeyManager
     from doom.voice.wakeword import WakeWordListener
 
-    island = DoomIsland(
-        auto_hide_fullscreen=bool(config.ui_config.get("auto_hide_fullscreen", True)),
-    )
-    gate.set_handler(island.request_confirmation)
+    bus = UIEventBus()
+    brain._event_bus = bus
+    ui_mode = str(config.ui_config.get("mode", "hud")).strip().lower()
+    use_hud = ui_mode == "hud"
+
+    ui_obj: object
+    if use_hud:
+        try:
+            from doom.ui.hud import DoomHud
+
+            hud = DoomHud(
+                bus,
+                auto_hide_fullscreen=bool(config.ui_config.get("auto_hide_fullscreen", True)),
+                max_fps=int(config.ui_config.get("max_fps", 30)),
+                pilot_cursor=bool(config.ui_config.get("pilot_cursor", False)),
+            )
+            gate.set_handler(hud.request_confirmation)
+            ui_obj = hud
+        except Exception:
+            use_hud = False
+
+    if not use_hud:
+        from doom.ui.island import DoomIsland
+
+        island = DoomIsland(
+            auto_hide_fullscreen=bool(config.ui_config.get("auto_hide_fullscreen", True)),
+        )
+        gate.set_handler(island.request_confirmation)
+        bus.subscribe(
+            lambda ev: (
+                island.set_state(str(ev.data.get("value", "idle"))) if ev.kind == "state"
+                else island.set_transcript(str(ev.data.get("text", ""))) if ev.kind == "transcript"
+                else island.set_action(str(ev.data.get("text", ev.data.get("message", "")))) if ev.kind in {"step", "reply", "error"}
+                else island.set_level(float(ev.data.get("value", 0.0))) if ev.kind == "level"
+                else None
+            )
+        )
+        ui_obj = island
 
     callbacks = VoiceCallbacks(
-        on_state=island.set_state,
-        on_transcript=island.set_transcript,
-        on_action=island.set_action,
-        on_reply=island.set_action,
-        on_level=island.set_level,
-        on_error=lambda msg: (island.set_state("error"), island.set_action(msg)),
+        on_state=bus.set_state,
+        on_transcript=bus.set_transcript,
+        on_action=lambda msg: bus.set_step(0, msg),
+        on_reply=bus.set_reply,
+        on_level=bus.set_level,
+        on_error=lambda msg: (bus.set_state("error"), bus.set_error(msg)),
     )
     backend = _select_voice_backend(config, brain, registry, kill_switch, callbacks, latency_logger)
-    island._on_wake_click = backend.start_listening
-    island._on_kill_click = lambda: kill_switch.trigger("ui")
+    if not use_hud:
+        ui_obj._on_wake_click = backend.start_listening  # type: ignore[attr-defined]
+        ui_obj._on_kill_click = lambda: kill_switch.trigger("ui")  # type: ignore[attr-defined]
 
     hotkeys = HotkeyManager(
         ptt_hotkey=config.ptt_hotkey,
@@ -185,7 +220,7 @@ def main(argv: list[str] | None = None) -> int:
     wake.start()
 
     try:
-        island.run()
+        ui_obj.run()  # type: ignore[attr-defined]
     finally:
         wake.stop()
         hotkeys.stop()

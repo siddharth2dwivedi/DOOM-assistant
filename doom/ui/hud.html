@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>DOOM HUD</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: transparent;
+    font-family: var(--font), "Segoe UI", sans-serif;
+    color: var(--text);
+  }
+  .hud-wrap {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding-top: 4px;
+  }
+  /* Angular chamfered dark-monarch shell (original design) */
+  .shell {
+    background: var(--panel);
+    border: 1px solid var(--steel);
+    clip-path: polygon(12px 0, calc(100% - 12px) 0, 100% 12px, 100% calc(100% - 12px), calc(100% - 12px) 100%, 12px 100%, 0 calc(100% - 12px), 0 12px);
+    box-shadow: inset 0 0 14px rgba(25, 179, 107, 0.16);
+    transition: width 160ms ease, height 160ms ease, border-color 140ms ease, box-shadow 140ms ease;
+    width: 196px;
+    padding: 6px 12px;
+    overflow: hidden;
+  }
+  .shell.expanded {
+    width: 440px;
+    padding: 10px 14px 12px;
+  }
+  .shell.state-listening, .shell.state-thinking {
+    border-color: var(--glow);
+    box-shadow: inset 0 0 20px rgba(61, 255, 154, 0.24);
+  }
+  .shell.state-confirm {
+    border-color: var(--gold);
+    box-shadow: inset 0 0 20px rgba(201, 162, 39, 0.28);
+  }
+  .shell.state-error {
+    border-color: var(--danger);
+    box-shadow: inset 0 0 20px rgba(214, 69, 69, 0.30);
+  }
+  .top-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    height: 30px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+  }
+  #orb {
+    width: 30px;
+    height: 30px;
+    display: block;
+  }
+  .wordmark {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.42em;
+    color: var(--emerald);
+  }
+  .state-listening .wordmark, .state-thinking .wordmark { color: var(--glow); }
+  .state-confirm .wordmark { color: var(--gold); }
+  .state-error .wordmark { color: var(--danger); }
+  .badge {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    color: var(--steel);
+    text-transform: uppercase;
+  }
+  .details {
+    display: none;
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--gunmetal);
+  }
+  .shell.expanded .details { display: block; }
+  .transcript {
+    font-size: 11px;
+    color: var(--steel);
+    min-height: 15px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .step-text {
+    margin-top: 4px;
+    font-size: 12px;
+    color: var(--text);
+    line-height: 1.35;
+    max-height: 44px;
+    overflow: hidden;
+  }
+  .actions {
+    display: none;
+    margin-top: 10px;
+    gap: 8px;
+  }
+  .shell.state-confirm .actions { display: flex; }
+  button {
+    border: 1px solid var(--steel);
+    padding: 5px 16px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    cursor: pointer;
+    clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+  }
+  .btn-confirm {
+    background: var(--gold);
+    border-color: var(--gold);
+    color: var(--void);
+  }
+  .btn-cancel {
+    background: var(--gunmetal);
+    color: var(--text);
+  }
+</style>
+</head>
+<body>
+<div class="hud-wrap">
+  <div id="shell" class="shell state-idle">
+    <div class="top-row">
+      <div class="brand">
+        <canvas id="orb" width="60" height="60"></canvas>
+        <div class="wordmark">DOOM</div>
+      </div>
+      <div id="badge" class="badge"></div>
+    </div>
+    <div class="details">
+      <div id="transcript" class="transcript"></div>
+      <div id="step" class="step-text"></div>
+      <div class="actions">
+        <button class="btn-confirm" onclick="replyConfirm(true)">CONFIRM</button>
+        <button class="btn-cancel" onclick="replyConfirm(false)">CANCEL</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const shell = document.getElementById("shell");
+  const badge = document.getElementById("badge");
+  const transcriptEl = document.getElementById("transcript");
+  const stepEl = document.getElementById("step");
+  const canvas = document.getElementById("orb");
+  const ctx = canvas.getContext("2d");
+
+  let state = "idle";
+  let level = 0;
+  let paused = false;
+  let phase = 0;
+  let lastFrame = 0;
+  let frameIntervalMs = 33; // ~30 fps cap
+  let css = {};
+
+  window.doomApplyTheme = function(vars, maxFps) {
+    css = vars || {};
+    for (const [k, v] of Object.entries(css)) {
+      document.documentElement.style.setProperty(k, v);
+    }
+    if (maxFps && maxFps >= 10 && maxFps <= 60) {
+      frameIntervalMs = Math.round(1000 / maxFps);
+    }
+  };
+
+  window.doomSetPaused = function(val) {
+    paused = !!val;
+  };
+
+  window.doomEvent = function(kind, data) {
+    data = data || {};
+    if (kind === "state") {
+      state = data.value || "idle";
+      shell.className = "shell state-" + state + (state !== "idle" ? " expanded" : "");
+      badge.textContent = state === "idle" ? "" : state.toUpperCase();
+    } else if (kind === "transcript") {
+      transcriptEl.textContent = data.text || "";
+    } else if (kind === "step") {
+      stepEl.textContent = data.text || "";
+    } else if (kind === "reply") {
+      stepEl.textContent = data.text || "";
+    } else if (kind === "error") {
+      stepEl.textContent = data.message || "";
+    } else if (kind === "level") {
+      level = Math.max(0, Math.min(1, Number(data.value) || 0));
+    }
+  };
+
+  function replyConfirm(ok) {
+    if (window.pywebview && window.pywebview.api && window.pywebview.api.resolve_confirm) {
+      window.pywebview.api.resolve_confirm(ok);
+    }
+  }
+
+  function stateColor() {
+    if (state === "listening" || state === "thinking") return css["--glow"] || "#3DFF9A";
+    if (state === "confirm") return css["--gold"] || "#C9A227";
+    if (state === "error") return css["--danger"] || "#D64545";
+    return css["--emerald"] || "#19B36B";
+  }
+
+  function drawOrb(ts) {
+    requestAnimationFrame(drawOrb);
+    if (paused || ts - lastFrame < frameIntervalMs) return;
+    lastFrame = ts;
+    phase += 0.08;
+
+    const w = canvas.width, h = canvas.height;
+    const cx = w / 2, cy = h / 2;
+    ctx.clearRect(0, 0, w, h);
+
+    const col = stateColor();
+    // Dark core
+    ctx.beginPath();
+    ctx.arc(cx, cy, 11, 0, Math.PI * 2);
+    ctx.fillStyle = css["--void"] || "#070B09";
+    ctx.fill();
+
+    // Inner glow core
+    const pulse = state === "idle" ? 0.55 + 0.35 * Math.sin(phase * 0.65) : 0.85 + 0.15 * Math.sin(phase * 2.2);
+    const coreR = state === "listening" ? 7 + level * 7 : 6 + 2 * pulse;
+    ctx.beginPath();
+    ctx.arc(cx, cy, coreR, 0, Math.PI * 2);
+    ctx.fillStyle = col;
+    ctx.globalAlpha = pulse;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+
+    // Angular segmented chamfer ring
+    const segs = 6;
+    const rot = state === "thinking" ? phase * 1.4 : (state === "listening" ? phase * 0.35 : 0);
+    ctx.strokeStyle = col;
+    ctx.lineWidth = state === "idle" ? 2 : 3;
+    for (let i = 0; i < segs; i++) {
+      const a0 = rot + (i * Math.PI * 2) / segs + 0.14;
+      const a1 = rot + ((i + 1) * Math.PI * 2) / segs - 0.14;
+      ctx.beginPath();
+      const ringR = state === "speaking" ? 20 + 4 * Math.sin(phase * 2.4 + i) : 21;
+      ctx.arc(cx, cy, ringR, a0, a1);
+      ctx.stroke();
+    }
+  }
+  requestAnimationFrame(drawOrb);
+</script>
+</body>
+</html>

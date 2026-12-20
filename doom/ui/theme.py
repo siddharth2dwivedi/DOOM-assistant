@@ -37,3 +37,19 @@ STATE_COLORS = {
     "error": DANGER,
     "confirm": GOLD,
 }
+
+
+def to_css_vars() -> dict[str, str]:
+    """Export palette and font tokens so WebView2 HUD reads colours ONLY from theme.py."""
+    return {
+        "--void": VOID,
+        "--panel": PANEL,
+        "--gunmetal": GUNMETAL,
+        "--steel": STEEL,
+        "--text": TEXT,
+        "--emerald": EMERALD,
+        "--glow": GLOW,
+        "--gold": GOLD,
+        "--danger": DANGER,
+        "--font": FONT_FAMILY,
+    }

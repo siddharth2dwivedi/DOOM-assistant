@@ -80,7 +80,10 @@ wake_word:
 
 ui:
   enabled: true
+  mode: "hud"  # "hud" (pywebview WebView2) or "island" (CustomTkinter fallback)
   auto_hide_fullscreen: true
+  max_fps: 30
+  pilot_cursor: false
   pill_width: 140
   pill_height: 30
   expanded_width: 420
