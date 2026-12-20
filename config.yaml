@@ -40,6 +40,14 @@ confirm_rules:
 hotkeys:
   push_to_talk: "<ctrl>+<alt>+<space>"
   kill_switch: "<ctrl>+<alt>+<esc>"
+  legacy_ptt_enabled: false  # Optional fallback; Double Shift is the primary activation
+
+hotkey:
+  key: "either"  # left | right | either
+  mode: "double_tap"  # double_tap (default) | hold
+  double_tap_ms: 350
+  max_tap_hold_ms: 250
+  cooldown_ms: 600
 
 models:
   api_version: "v1beta"
@@ -103,6 +111,7 @@ ui:
   mode: "hud"  # "hud" (pywebview WebView2) or "island" (CustomTkinter fallback)
   auto_hide_fullscreen: true
   max_fps: 60
+  reduced_motion: false
   pilot_cursor: false
   pill_width: 140
   pill_height: 30

@@ -20,37 +20,54 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    padding-top: 4px;
+    padding-top: 6px;
+  }
+  @keyframes doom-shake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-6px); }
+    40% { transform: translateX(6px); }
+    60% { transform: translateX(-4px); }
+    80% { transform: translateX(4px); }
+  }
+  @keyframes doom-flash {
+    0% { box-shadow: inset 0 0 36px rgba(61, 255, 154, 0.55); border-color: var(--glow); }
+    100% { box-shadow: inset 0 0 16px rgba(25, 179, 107, 0.14); border-color: var(--emerald); }
   }
   .shell {
     background: var(--panel);
     border: 1px solid var(--steel);
     clip-path: polygon(12px 0, calc(100% - 12px) 0, 100% 12px, 100% calc(100% - 12px), calc(100% - 12px) 100%, 12px 100%, 0 calc(100% - 12px), 0 12px);
     box-shadow: inset 0 0 16px rgba(25, 179, 107, 0.14);
-    transition: width 180ms ease, border-color 150ms ease, box-shadow 150ms ease;
+    transition: width 220ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms ease, box-shadow 180ms ease;
     width: 210px;
     padding: 6px 12px 8px;
     overflow: hidden;
   }
-  .shell.expanded { width: 450px; padding: 10px 14px 12px; }
+  .shell.expanded { width: 452px; padding: 10px 14px 12px; }
   .shell.state-wake, .shell.state-listening, .shell.state-thinking, .shell.state-speaking {
     border-color: var(--glow);
-    box-shadow: inset 0 0 22px rgba(61, 255, 154, 0.24);
+    box-shadow: inset 0 0 24px rgba(61, 255, 154, 0.26);
   }
   .shell.state-confirm {
     border-color: var(--gold);
-    box-shadow: inset 0 0 22px rgba(201, 162, 39, 0.28);
+    box-shadow: inset 0 0 26px rgba(201, 162, 39, 0.34);
   }
+  .shell.state-success { animation: doom-flash 520ms ease-out forwards; }
   .shell.state-error {
     border-color: var(--danger);
-    box-shadow: inset 0 0 22px rgba(214, 69, 69, 0.30);
+    box-shadow: inset 0 0 26px rgba(214, 69, 69, 0.36);
+    animation: doom-shake 360ms ease-in-out;
+  }
+  .reduced-motion .shell, .reduced-motion .shell.state-error, .reduced-motion .shell.state-success {
+    animation: none !important;
+    transition: none !important;
   }
   .top-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    height: 24px;
+    height: 22px;
   }
   .wordmark {
     font-size: 11px;
@@ -58,7 +75,7 @@
     letter-spacing: 0.42em;
     color: var(--emerald);
   }
-  .state-wake .wordmark, .state-listening .wordmark, .state-thinking .wordmark, .state-speaking .wordmark { color: var(--glow); }
+  .state-wake .wordmark, .state-listening .wordmark, .state-thinking .wordmark, .state-speaking .wordmark, .state-success .wordmark { color: var(--glow); }
   .state-confirm .wordmark { color: var(--gold); }
   .state-error .wordmark { color: var(--danger); }
   .badge {
@@ -68,13 +85,7 @@
     color: var(--steel);
     text-transform: uppercase;
   }
-  /* Siri-like flowing layered sine-wave strip */
-  #wave {
-    width: 100%;
-    height: 40px;
-    display: block;
-    margin-top: 2px;
-  }
+  #wave { width: 100%; height: 42px; display: block; margin-top: 2px; }
   .shell.state-idle #wave { height: 22px; }
   .details {
     display: none;
@@ -99,33 +110,29 @@
     max-height: 36px;
     overflow: hidden;
   }
-  .actions {
-    display: none;
-    margin-top: 8px;
-    gap: 8px;
-  }
+  .actions { display: none; margin-top: 10px; gap: 10px; }
   .shell.state-confirm .actions { display: flex; }
   button {
     border: 1px solid var(--steel);
-    padding: 5px 16px;
+    padding: 7px 22px;
     font-size: 11px;
     font-weight: 700;
-    letter-spacing: 0.12em;
+    letter-spacing: 0.14em;
     cursor: pointer;
-    clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+    clip-path: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px);
   }
   .btn-confirm { background: var(--gold); border-color: var(--gold); color: var(--void); }
   .btn-cancel { background: var(--gunmetal); color: var(--text); }
 </style>
 </head>
 <body>
-<div class="hud-wrap">
+<div id="wrap" class="hud-wrap">
   <div id="shell" class="shell state-idle">
     <div class="top-row">
       <div class="wordmark">DOOM</div>
       <div id="badge" class="badge"></div>
     </div>
-    <canvas id="wave" width="840" height="80"></canvas>
+    <canvas id="wave" width="840" height="84"></canvas>
     <div class="details">
       <div id="transcript" class="transcript"></div>
       <div id="step" class="step-text"></div>
@@ -138,6 +145,7 @@
 </div>
 
 <script>
+  const wrap = document.getElementById("wrap");
   const shell = document.getElementById("shell");
   const badge = document.getElementById("badge");
   const transcriptEl = document.getElementById("transcript");
@@ -148,14 +156,15 @@
   let state = "idle";
   let targetLevel = 0;
   let smoothLevel = 0;
-  let silenceProgress = 0; // 0..1 countdown cue (waves calm down before acting)
+  let silenceProgress = 0;
   let paused = false;
+  let reducedMotion = false;
   let phase = 0;
   let lastFrame = 0;
-  let frameIntervalMs = 16; // ~60 fps cap
+  let frameIntervalMs = 16; // 60 fps cap
   let css = {};
 
-  window.doomApplyTheme = function(vars, maxFps) {
+  window.doomApplyTheme = function(vars, maxFps, reduced) {
     css = vars || {};
     for (const [k, v] of Object.entries(css)) {
       document.documentElement.style.setProperty(k, v);
@@ -163,6 +172,8 @@
     if (maxFps && maxFps >= 10 && maxFps <= 60) {
       frameIntervalMs = Math.round(1000 / maxFps);
     }
+    reducedMotion = !!reduced;
+    wrap.className = reducedMotion ? "hud-wrap reduced-motion" : "hud-wrap";
   };
 
   window.doomSetPaused = function(val) { paused = !!val; };
@@ -200,7 +211,7 @@
     const dn = css["--danger"] || "#D64545";
     if (state === "confirm") return [gd, gd, em];
     if (state === "error") return [dn, dn, css["--steel"] || "#9AA8A3"];
-    if (state === "wake" || state === "listening" || state === "speaking") return [gl, em, gl];
+    if (state === "wake" || state === "listening" || state === "speaking" || state === "success") return [gl, em, gl];
     return [em, em, css["--steel"] || "#9AA8A3"];
   }
 
@@ -209,54 +220,78 @@
     if (paused || ts - lastFrame < frameIntervalMs) return;
     lastFrame = ts;
 
-    // Smooth easing on mic/speech energy level
-    smoothLevel += (targetLevel - smoothLevel) * 0.22;
-    const speed = state === "thinking" ? 0.045 : (state === "idle" ? 0.025 : 0.095);
-    phase += speed;
+    smoothLevel += (targetLevel - smoothLevel) * 0.24;
+    const step = reducedMotion ? 0.01 : (state === "thinking" ? 0.055 : (state === "idle" ? 0.025 : 0.095));
+    phase += step;
 
     const w = canvas.width, h = canvas.height;
-    const cy = h / 2;
+    const cx = w / 2, cy = h / 2;
     ctx.clearRect(0, 0, w, h);
-
     const colors = stateColors();
-    const calmFactor = state === "listening" ? (1.0 - silenceProgress * 0.78) : 1.0;
 
-    if (state === "thinking") {
-      // Waves slow and gather into a pulsing core
-      const r = 10 + 7 * (0.5 + 0.5 * Math.sin(phase * 3.0));
+    // Idle: breathing orb core
+    if (state === "idle") {
+      const r = 6 + 3 * (0.5 + 0.5 * Math.sin(phase * 1.4));
       ctx.beginPath();
-      ctx.arc(w / 2, cy, r, 0, Math.PI * 2);
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
       ctx.fillStyle = colors[0];
-      ctx.globalAlpha = 0.85;
+      ctx.globalAlpha = 0.65;
       ctx.fill();
+      ctx.globalAlpha = 1;
+      return;
+    }
+
+    // Wake: expanding ring pulse
+    if (state === "wake") {
+      const rr = 14 + (phase * 18) % 28;
       ctx.beginPath();
-      ctx.arc(w / 2, cy, r + 10, 0, Math.PI * 2);
-      ctx.strokeStyle = colors[1];
-      ctx.lineWidth = 2;
-      ctx.globalAlpha = 0.45;
+      ctx.arc(cx, cy, rr, 0, Math.PI * 2);
+      ctx.strokeStyle = colors[0];
+      ctx.lineWidth = 3;
+      ctx.globalAlpha = Math.max(0.2, 1 - (rr - 14) / 30);
       ctx.stroke();
       ctx.globalAlpha = 1;
       return;
     }
 
-    // Layered Siri-like sine waves with Gaussian center envelope
+    // Thinking: rotating chamfered segments around a pulsing core
+    if (state === "thinking") {
+      const r = 10 + 5 * (0.5 + 0.5 * Math.sin(phase * 3.0));
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fillStyle = colors[0];
+      ctx.globalAlpha = 0.85;
+      ctx.fill();
+      ctx.strokeStyle = colors[0];
+      ctx.lineWidth = 4;
+      for (let i = 0; i < 6; i++) {
+        const a0 = phase * 1.8 + (i * Math.PI * 2) / 6 + 0.16;
+        const a1 = a0 + Math.PI / 6;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 26, a0, a1);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+      return;
+    }
+
+    // Listening / Speaking / Confirm / Success / Error: layered sine waves
+    const calmFactor = state === "listening" ? (1.0 - silenceProgress * 0.78) : 1.0;
     const baseAmp =
-      state === "idle" ? 4.5 :
-      state === "wake" ? 24 :
-      state === "confirm" || state === "error" ? 10 :
-      (10 + smoothLevel * 28) * calmFactor;
+      state === "confirm" ? 12 + 4 * Math.sin(phase * 2.0) :
+      state === "error" ? 10 :
+      (11 + smoothLevel * 28) * calmFactor;
 
     const layers = [
-      { freq: 0.013, phaseMul: 1.0, ampMul: 1.0, alpha: 0.85, width: 3.0 },
-      { freq: 0.019, phaseMul: -1.3, ampMul: 0.7, alpha: 0.55, width: 2.2 },
-      { freq: 0.009, phaseMul: 0.7, ampMul: 0.5, alpha: 0.38, width: 1.8 },
+      { freq: 0.013, phaseMul: 1.0, ampMul: 1.0, alpha: 0.88, width: 3.0 },
+      { freq: 0.019, phaseMul: -1.3, ampMul: 0.7, alpha: 0.56, width: 2.2 },
+      { freq: 0.009, phaseMul: 0.7, ampMul: 0.5, alpha: 0.36, width: 1.8 },
     ];
-
     layers.forEach((L, idx) => {
       ctx.beginPath();
       for (let x = 0; x <= w; x += 6) {
-        const norm = (x - w / 2) / (w / 2);
-        const env = Math.exp(-norm * norm * 3.2);
+        const norm = (x - cx) / cx;
+        const env = Math.exp(-norm * norm * 3.0);
         const y = cy + Math.sin(x * L.freq + phase * L.phaseMul * 2.2 + idx) * baseAmp * L.ampMul * env;
         if (x === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
@@ -268,7 +303,6 @@
     });
     ctx.globalAlpha = 1;
 
-    // Subtle silence countdown cue bar along bottom edge when listening
     if (state === "listening" && silenceProgress > 0.02) {
       ctx.fillStyle = colors[0];
       ctx.globalAlpha = 0.55;

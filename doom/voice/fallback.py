@@ -122,7 +122,7 @@ class FallbackVoiceBackend(VoiceBackend):
             stages["stt"] = (time.perf_counter() - t_stt) * 1000.0
         except ImportError:
             self.callbacks.on_state("error")
-            self.callbacks.on_error("Fallback STT requires faster-whisper (not installed yet).")
+            self.callbacks.on_error("Local offline STT is not enabled.")
             return
         except Exception as exc:
             self.callbacks.on_state("error")

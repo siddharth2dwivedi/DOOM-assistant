@@ -182,7 +182,8 @@ def main(argv: list[str] | None = None) -> int:
             hud = DoomHud(
                 bus,
                 auto_hide_fullscreen=bool(config.ui_config.get("auto_hide_fullscreen", True)),
-                max_fps=int(config.ui_config.get("max_fps", 30)),
+                max_fps=int(config.ui_config.get("max_fps", 60)),
+                reduced_motion=bool(config.ui_config.get("reduced_motion", False)),
                 pilot_cursor=bool(config.ui_config.get("pilot_cursor", False)),
             )
             gate.set_handler(hud.request_confirmation)
@@ -221,10 +222,23 @@ def main(argv: list[str] | None = None) -> int:
         ui_obj._on_wake_click = backend.start_listening  # type: ignore[attr-defined]
         ui_obj._on_kill_click = lambda: kill_switch.trigger("ui")  # type: ignore[attr-defined]
 
+    from doom.voice.double_shift import DoubleShiftListener
+
+    hk_sec = config.raw.get("hotkey", {}) or {}
+    double_shift = DoubleShiftListener(
+        on_trigger=backend.start_listening,
+        target_key=str(hk_sec.get("key", "either")),
+        double_tap_ms=int(hk_sec.get("double_tap_ms", 350)),
+        max_tap_hold_ms=int(hk_sec.get("max_tap_hold_ms", 250)),
+        cooldown_ms=int(hk_sec.get("cooldown_ms", 600)),
+    )
+    double_shift.start()
+
+    legacy_ptt = bool((config.raw.get("hotkeys") or {}).get("legacy_ptt_enabled", False))
     hotkeys = HotkeyManager(
-        ptt_hotkey=config.ptt_hotkey,
+        ptt_hotkey=config.ptt_hotkey if legacy_ptt else config.kill_hotkey,
         kill_hotkey=config.kill_hotkey,
-        on_ptt=backend.start_listening,
+        on_ptt=backend.start_listening if legacy_ptt else (lambda: kill_switch.trigger("hotkey")),
         on_kill=lambda: kill_switch.trigger("hotkey"),
     )
     hotkeys.start()
@@ -243,6 +257,7 @@ def main(argv: list[str] | None = None) -> int:
     finally:
         wake.stop()
         hotkeys.stop()
+        double_shift.stop()
         backend.close_session()
     return 0
 

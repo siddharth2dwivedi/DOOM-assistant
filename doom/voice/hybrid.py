@@ -49,6 +49,21 @@ def _friendly_groq_error(exc: Exception) -> str:
     return f"Groq STT failed: {first_line}"
 
 
+def trim_silence(audio_float32: Any, threshold: float = 0.01) -> Any:
+    """Trim leading and trailing silence in memory to speed up STT upload."""
+    import numpy as np
+
+    arr = np.asarray(audio_float32).squeeze()
+    if arr.size == 0:
+        return arr
+    active = np.where(np.abs(arr) >= threshold)[0]
+    if active.size == 0:
+        return arr[: min(arr.size, 1600)]
+    start = max(0, int(active[0]) - 800)
+    end = min(arr.size, int(active[-1]) + 1600)
+    return arr[start:end]
+
+
 class HybridVoiceBackend(VoiceBackend):
     """Toggle push-to-talk: press once to record, press again to stop and process."""
 
@@ -72,6 +87,7 @@ class HybridVoiceBackend(VoiceBackend):
         self._stop_speech = threading.Event()
         self._worker: threading.Thread | None = None
         self._whisper: Any | None = None
+        self._groq_client: Any | None = None
 
         self.kill_switch.register_callback(self.close_session)
 
@@ -117,17 +133,31 @@ class HybridVoiceBackend(VoiceBackend):
         self._speaking = False
         self.callbacks.on_state("idle")
 
-    def _transcribe_groq(self, wav_bytes: bytes) -> str:
-        """Transcribe in-memory WAV via Groq Whisper API."""
-        from groq import Groq
+    def _get_groq_client(self) -> Any:
+        """Reuse one HTTP keep-alive Groq client across turns to cut TLS handshake lag."""
+        if self._groq_client is None:
+            from groq import Groq
 
-        client = Groq(api_key=self.config.groq_api_key)
-        result = client.audio.transcriptions.create(
-            file=("audio.wav", wav_bytes, "audio/wav"),
-            model=self.config.groq_whisper_model,
-            response_format="text",
-        )
-        return str(result).strip()
+            self._groq_client = Groq(api_key=self.config.groq_api_key)
+        return self._groq_client
+
+    def _transcribe_groq(self, wav_bytes: bytes) -> str:
+        """Transcribe in-memory WAV via Groq Whisper API (with 1 automatic retry)."""
+        client = self._get_groq_client()
+        last_exc: Exception | None = None
+        for attempt in range(2):
+            try:
+                result = client.audio.transcriptions.create(
+                    file=("audio.wav", wav_bytes, "audio/wav"),
+                    model=self.config.groq_whisper_model,
+                    response_format="text",
+                )
+                return str(result).strip()
+            except Exception as exc:
+                last_exc = exc
+                if attempt == 0:
+                    time.sleep(0.2)
+        raise last_exc or RuntimeError("Groq transcription failed.")
 
     def _transcribe_local(self, audio_float32: Any) -> str:
         """Fallback local transcription using lazy-loaded faster-whisper."""
@@ -139,25 +169,18 @@ class HybridVoiceBackend(VoiceBackend):
         return " ".join(seg.text.strip() for seg in segments).strip()
 
     def _transcribe(self, audio_float32: Any, wav_bytes: bytes) -> tuple[str, str]:
-        """Try Groq Whisper first (when key set); report real Groq error if fallback unavailable."""
+        """Try Groq Whisper first; never mention faster-whisper unless stt_provider=='local'."""
         provider = self.config.stt_provider
-        use_groq = provider == "groq" or (provider == "auto" and bool(self.config.groq_api_key))
-        if use_groq:
-            if not self.config.groq_api_key:
-                raise RuntimeError("GROQ_API_KEY is missing in .env.")
-            try:
-                return self._transcribe_groq(wav_bytes), "groq_whisper"
-            except Exception as groq_exc:
-                friendly = _friendly_groq_error(groq_exc)
-                self.latency_logger.log("groq_stt_error", {}, 0.0)
-                if provider == "groq":
-                    raise RuntimeError(friendly) from groq_exc
-                # Only fall back silently to faster-whisper when it is actually installed.
-                try:
-                    return self._transcribe_local(audio_float32), "faster_whisper"
-                except ImportError as imp_exc:
-                    raise RuntimeError(friendly) from imp_exc
-        return self._transcribe_local(audio_float32), "faster_whisper"
+        if provider == "local":
+            return self._transcribe_local(audio_float32), "faster_whisper"
+        if not self.config.groq_api_key:
+            raise RuntimeError("GROQ_API_KEY is missing in .env.")
+        try:
+            return self._transcribe_groq(wav_bytes), "groq_whisper"
+        except Exception as groq_exc:
+            friendly = _friendly_groq_error(groq_exc)
+            self.latency_logger.log("groq_stt_error", {}, 0.0)
+            raise RuntimeError(friendly) from groq_exc
 
     def _run_turn(self) -> None:
         import numpy as np
@@ -206,7 +229,7 @@ class HybridVoiceBackend(VoiceBackend):
 
         # STT stage (starts total latency timer after user finishes speaking)
         t_after_rec = time.perf_counter()
-        audio_f32 = np.concatenate(chunks, axis=0).squeeze()
+        audio_f32 = trim_silence(np.concatenate(chunks, axis=0).squeeze())
         pcm_i16 = (np.clip(audio_f32, -1.0, 1.0) * 32767.0).astype(np.int16)
         wav_bytes = _pcm_to_wav_bytes(pcm_i16, sample_rate)
 
@@ -215,13 +238,9 @@ class HybridVoiceBackend(VoiceBackend):
             t_stt = time.perf_counter()
             transcript, stt_name = self._transcribe(audio_f32, wav_bytes)
             stages[f"stt_{stt_name}"] = (time.perf_counter() - t_stt) * 1000.0
-        except ImportError:
-            self.callbacks.on_state("error")
-            self.callbacks.on_error("Add GROQ_API_KEY in .env or install faster-whisper for STT.")
-            return
         except Exception as exc:
             self.callbacks.on_state("error")
-            self.callbacks.on_error(f"STT error: {exc}")
+            self.callbacks.on_error(str(exc))
             return
 
         if not transcript or self.kill_switch.is_triggered:

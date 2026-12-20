@@ -1,8 +1,8 @@
 # DOOM Progress
 
 ## Status
-- **Done**: M1–M4, M1.5a, Pilot port, WebView2 HUD, Part 2, Part 3, Hands-free voice & 60 fps HUD waves, Nemotron single-step fallback, generic name-based messaging, **shared text pipeline (`doom/text_output.py`, `AGENTS.md` rules, clipboard paste save/restore timing fixed, `Shift+Enter` chat newlines, placeholder guard)**
-- **Now**: Complete (62/62 unit tests green; real Notepad UIA read-back verified for English & Hinglish leave requests)
+- **Done**: M1–M4, M1.5a, Pilot port, WebView2 HUD, Part 2, Part 3, Hands-free voice, Nemotron single-step fallback, generic name-based messaging, shared text pipeline (`doom/text_output.py`), **Double Shift hotkey (`doom/voice/double_shift.py`), reused Groq keep-alive client + silence trimming + retry-once (no faster-whisper nagging), polished HUD animations + `reduced_motion`**
+- **Now**: Complete (66/66 unit tests green)
 - **Next**: Owner manual eye/ear checks (wave smoothness, false triggers with music, echo/cooldown)
 - **Blockers**: `gemini-2.5-computer-use-preview-10-2025` returns `429 RESOURCE_EXHAUSTED` on free-tier `GEMINI_API_KEY`
 

@@ -60,12 +60,14 @@ class DoomHud:
         bus: UIEventBus,
         *,
         auto_hide_fullscreen: bool = True,
-        max_fps: int = 30,
+        max_fps: int = 60,
+        reduced_motion: bool = False,
         pilot_cursor: bool = False,
     ) -> None:
         self.bus = bus
         self._auto_hide = auto_hide_fullscreen
         self._max_fps = max(10, min(60, int(max_fps)))
+        self._reduced_motion = bool(reduced_motion)
         self._pilot_cursor = bool(pilot_cursor)
         self._window: Any | None = None
         self._hwnd = 0
@@ -131,7 +133,7 @@ class DoomHud:
         self._hwnd = _find_hud_hwnd("DOOM HUD")
         _set_click_through(self._hwnd, enabled=True)
         vars_json = json.dumps(theme.to_css_vars())
-        self._eval(f"window.doomApplyTheme({vars_json}, {self._max_fps});")
+        self._eval(f"window.doomApplyTheme({vars_json}, {self._max_fps}, {str(self._reduced_motion).lower()});")
         threading.Thread(target=self._monitor_loop, daemon=True, name="doom-hud-monitor").start()
 
     def run(self) -> None:
