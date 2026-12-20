@@ -9,6 +9,7 @@ __pycache__/
 
 # Logs & temporary files
 logs/
+data/
 *.log
 .doom_chrome_profile/
 

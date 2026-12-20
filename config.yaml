@@ -118,6 +118,14 @@ allowlist:
   - browser_click
   - browser_type
   - browser_read_page
+  # Part 2 context (on request only) & local SQLite memory
+  - get_clipboard_text
+  - get_selected_text
+  - memory_remember
+  - memory_list
+  - memory_forget
+  - memory_forget_all
+  - memory_resolve_contact
 
 # Permission levels: READ | REVERSIBLE | IRREVERSIBLE
 # Any tool missing from this map defaults to IRREVERSIBLE.
@@ -147,6 +155,13 @@ permissions:
   browser_navigate: REVERSIBLE
   browser_click: REVERSIBLE
   browser_type: REVERSIBLE
+  get_clipboard_text: READ
+  get_selected_text: READ
+  memory_list: READ
+  memory_resolve_contact: READ
+  memory_remember: REVERSIBLE
+  memory_forget: REVERSIBLE
+  memory_forget_all: IRREVERSIBLE
 
 # Allowed URI schemes for Store/protocol apps (only schemes listed here may launch via os.startfile)
 allowed_uri_schemes:

@@ -57,4 +57,14 @@ def match_fast_path(text: str, known_apps: dict[str, list[str]]) -> tuple[str, d
         query, kind = playback
         return "spotify_play", {"query": query, "kind": kind}
 
+    low = cleaned.lower()
+    if low in {"what do you remember", "what do you remember?", "show memories", "list memories"}:
+        return "memory_list", {}
+    if low in {"forget everything", "clear memory", "clear all memories"}:
+        return "memory_forget_all", {}
+    if low.startswith("remember "):
+        return "memory_remember", {"text": cleaned[9:].strip()}
+    if low.startswith("forget "):
+        return "memory_forget", {"query": cleaned[7:].strip()}
+
     return None

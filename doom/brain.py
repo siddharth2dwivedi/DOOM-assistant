@@ -67,12 +67,14 @@ class DoomBrain:
         kill_switch: KillSwitch,
         latency_logger: LatencyLogger | None = None,
         event_bus: Any | None = None,
+        memory_store: Any | None = None,
     ) -> None:
         self.config = config
         self.registry = registry
         self.kill_switch = kill_switch
         self.latency_logger = latency_logger or LatencyLogger()
         self._event_bus = event_bus
+        self._memory_store = memory_store
         self._client: Any | None = None
 
     def _get_client(self) -> Any:
@@ -131,5 +133,6 @@ class DoomBrain:
             kill_switch=self.kill_switch,
             latency_logger=self.latency_logger,
             event_bus=self._event_bus,
+            memory_store=self._memory_store,
         )
         return agent.run(user_text)
