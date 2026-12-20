@@ -1,10 +1,10 @@
 # DOOM Progress
 
 ## Status
-- **Done**: M1–M4, M1.5a, Pilot port, WebView2 HUD (`pywebview` + `UIEventBus`), **Part 2** (on-request context + SQLite memory, `caef292`), **Part 3** (plugins + MCP client + model tier router, `8ab35aa`), **Part 4g** (`openwakeword==0.6.0` + `onnxruntime==1.32.0` installed on Python 3.14; `hey_jarvis` behind `wake_word.enabled: false`), **README** updated
-- **Now**: Complete (46/46 unit tests green; Computer Use stopped honestly on 429 quota)
-- **Next**: Owner manual checks; enable paid tier / alternate provider if live Computer Use or Nemotron (`NVIDIA_API_KEY`) is desired
-- **Blockers**: `gemini-2.5-computer-use-preview-10-2025` returned `429 RESOURCE_EXHAUSTED` on this free-tier key (Part 4h stopped as instructed); `NVIDIA_API_KEY` not set in `.env`
+- **Done**: M1–M4, M1.5a, Pilot port, WebView2 HUD, Part 2 (context + SQLite memory), Part 3 (plugins + MCP + router), Part 4g (`openwakeword`), **NVIDIA Nemotron fallback verified & wired (`nvidia/nemotron-3.5-super-vl-120b-a12b`, 5/5 score, 1542 ms avg)**
+- **Now**: Complete (46/46 unit tests green; real Gemini-failover → Nemotron → `CalculatorApp.exe` proved)
+- **Next**: Owner manual checks; optional alternate vision provider or paid Gemini tier for `gemini-2.5-computer-use-preview-10-2025`
+- **Blockers**: `gemini-2.5-computer-use-preview-10-2025` returns `429 RESOURCE_EXHAUSTED` on free-tier `GEMINI_API_KEY`
 
 ## Milestones
 - [x] Recon & Plan approved (Windows 11, 7.28 GB RAM, Python 3.14.7, Git 2.56.1)

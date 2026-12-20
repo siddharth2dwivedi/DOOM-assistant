@@ -68,6 +68,7 @@ class DoomConfig:
     browser_cdp_url: str = "http://127.0.0.1:9222"
     browser_profile_dir: str = ".doom_chrome_profile"
     browser_chrome_exe: str = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
+    nvidia_api_key: str | None = None
 
     def get_active_gemini_model(self) -> str | None:
         """Return the model_id for the active enabled Gemini tier, or None."""
@@ -118,6 +119,7 @@ def load_config(
 
     api_key = (os.getenv("GEMINI_API_KEY") or "").strip() or None
     groq_api_key = (os.getenv("GROQ_API_KEY") or "").strip() or None
+    nvidia_api_key = (os.getenv("NVIDIA_API_KEY") or "").strip() or None
 
     raw_apps = raw.get("apps", {})
     apps: dict[str, list[str]] = {}
@@ -153,6 +155,7 @@ def load_config(
         groq_whisper_model=str(voice_sec.get("groq_whisper_model", "whisper-large-v3-turbo")),
         max_record_seconds=int(voice_sec.get("max_record_seconds", 15)),
         groq_api_key=groq_api_key,
+        nvidia_api_key=nvidia_api_key,
         wake_word_enabled=bool(wake_sec.get("enabled", False)),
         wake_word_model=str(wake_sec.get("model_name", "hey_jarvis")),
         wake_word_threshold=float(wake_sec.get("threshold", 0.5)),

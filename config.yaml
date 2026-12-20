@@ -59,8 +59,8 @@ models:
       enabled: false
     - name: fallback
       kind: nvidia
-      model_id: ""  # Optional Nemotron fallback — add NVIDIA_API_KEY in .env to enable
-      enabled: false
+      model_id: "nvidia/nemotron-3.5-super-vl-120b-a12b"
+      enabled: true
   active_gemini_tier: "small"
   max_retries_429: 3
   backoff_base_seconds: 1.5
