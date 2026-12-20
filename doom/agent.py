@@ -117,7 +117,7 @@ class AgentLoop:
             fc = fcs[0]
             return {"tool": getattr(fc, "name", ""), "args": dict(getattr(fc, "args", None) or {})}
         text = (getattr(response, "text", None) or "").strip()
-        return {"done": True, "reply": text or "I could not complete that goal."}
+        return {"done": True, "reply": text or "Gemini returned no further action (stopped without verifying)."}
 
     def _get_nvidia_fallback_models(self) -> list[str]:
         if not getattr(self.config, "nvidia_api_key", None):
@@ -202,7 +202,7 @@ class AgentLoop:
                     args = json.loads(raw_args) if isinstance(raw_args, str) else dict(raw_args)
                     return {"tool": str(fn.get("name", "")), "args": args, "provider": model_id}
                 text = str(msg.get("content") or "").strip()
-                return {"done": True, "reply": text or "I could not complete that goal.", "provider": model_id}
+                return {"done": True, "reply": text or f"{model_id} returned no further action (stopped without verifying).", "provider": model_id}
             except (httpx.TimeoutException, httpx.HTTPStatusError) as exc:
                 last_exc = exc
                 if idx + 1 < len(models):
@@ -292,7 +292,17 @@ class AgentLoop:
 
                 ok = bool(result.get("ok", False))
                 summary = str(result.get("message") or result.get("error") or "")
-                history.append({"step": step_num, "tool": tool_name, "args": args, "ok": ok, "data": summary[:160]})
+                # Preserve compact observation data (elements/windows/sessions) so the model is not blind.
+                if not summary:
+                    if "elements" in result:
+                        summary = json.dumps(
+                            [f"{e.get('name', '')} ({e.get('role', '')})" for e in result["elements"][:25]]
+                        )
+                    elif "windows" in result:
+                        summary = json.dumps([w.get("title", "") for w in result["windows"][:15]])
+                    elif "sessions" in result:
+                        summary = json.dumps(result["sessions"][:5])
+                history.append({"step": step_num, "tool": tool_name, "args": args, "ok": ok, "data": summary[:900]})
 
                 if not ok:
                     sig = f"{tool_name}:{args}:{summary[:80]}"

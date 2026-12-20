@@ -93,3 +93,38 @@ def test_type_text_press_enter_gates_chat_send(tmp_path: Path) -> None:
         res = reg.dispatch("type_text", {"text": "hi", "press_enter": True})
     assert res["ok"] is False
     assert "cancelled" in res["error"].lower()
+
+
+def test_agent_loop_3_step_plan_preserves_ui_elements_in_history(tmp_path: Path) -> None:
+    cfg = load_config()
+    ks = KillSwitch()
+    gate = ConfirmationGate()
+    reg = ToolRegistry(cfg.allowlist, cfg.permissions, ActionLogger(tmp_path / "a.jsonl"), gate, ks)
+    register_universal_tools(reg, cfg, gate)
+    lat = LatencyLogger(tmp_path / "l.jsonl")
+
+    seen_histories: list[list[dict]] = []
+
+    def fake_dispatch(tool_name, args=None, **kwargs):
+        if tool_name == "get_active_window":
+            return {"ok": True, "title": "Calculator", "sensitive": False}
+        if tool_name == "list_ui_elements":
+            return {"ok": True, "elements": [{"name": "Display is 42", "role": "Text", "id": "CalculatorResults"}]}
+        return {"ok": True, "message": "Typed '12+30=' into 'Calculator'."}
+
+    def planner(goal, history, obs):
+        seen_histories.append(list(history))
+        if len(history) == 0:
+            return {"tool": "type_text", "args": {"text": "12+30="}}
+        if len(history) == 1:
+            return {"tool": "list_ui_elements", "args": {"window_title": "Calculator"}}
+        return {"done": True, "reply": "The result is 42."}
+
+    agent = AgentLoop(cfg, reg, ks, lat, planner_fn=planner)
+    with patch.object(reg, "dispatch", side_effect=fake_dispatch):
+        reply = agent.run("open Calculator and compute 12 plus 30")
+
+    assert reply == "The result is 42."
+    assert len(seen_histories) == 3
+    # Verify step 2's UIA element list reached step 3's planner history (model is not blind)
+    assert "Display is 42" in seen_histories[2][-1]["data"]

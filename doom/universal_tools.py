@@ -389,7 +389,19 @@ def register_universal_tools(
 
         from pywinauto import keyboard
 
-        keyboard.send_keys(text, with_spaces=True, pause=0.01)
+        # Escape pywinauto send_keys metacharacters (+ = Shift, ^ = Ctrl, % = Alt, etc.)
+        escape_map = {
+            "{": "{{}",
+            "}": "{}}",
+            "+": "{+}",
+            "^": "{^}",
+            "%": "{%}",
+            "~": "{~}",
+            "(": "{(}",
+            ")": "{)}",
+        }
+        escaped = "".join(escape_map.get(ch, ch) for ch in text)
+        keyboard.send_keys(escaped, with_spaces=True, pause=0.01)
         if press_enter:
             keyboard.send_keys("{ENTER}")
         return {"ok": True, "message": f"Typed '{text[:60]}' into '{_get_foreground_title() or title}'."}
