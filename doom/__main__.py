@@ -15,6 +15,7 @@ from doom.browser_tools import register_browser_tools
 from doom.context_tools import register_context_tools
 from doom.mcp_client import register_mcp_servers
 from doom.memory import MemoryStore, register_memory_tools
+from doom.message_skill import register_message_skill
 from doom.plugins import load_enabled_plugins
 from doom.spotify_skill import register_spotify_skill
 from doom.tools import register_default_tools
@@ -45,6 +46,7 @@ def build_runtime() -> tuple[DoomConfig, DoomBrain, ToolRegistry, KillSwitch, Co
     register_context_tools(registry)
     memory_store = MemoryStore()
     register_memory_tools(registry, memory_store)
+    register_message_skill(registry, config, gate, memory_store)
     browser_session = register_browser_tools(registry, config, gate)
     kill_switch.register_callback(browser_session.close)
 

@@ -1,8 +1,8 @@
 # DOOM Progress
 
 ## Status
-- **Done**: M1–M4, M1.5a, Pilot port, WebView2 HUD, Part 2, Part 3, Hands-free voice & 60 fps HUD waves, Nemotron dual-fallback (`19/20` single-step), **Nemotron multi-step proved `1/3` → restricted to single-step fallback (`step_num == 1`, `multi_step=False`); Gemini kept primary for multi-step**
-- **Now**: Complete (50/50 unit tests green; Calculator `max_tokens=1024` + `press_enter=false` findings documented)
+- **Done**: M1–M4, M1.5a, Pilot port, WebView2 HUD, Part 2, Part 3, Hands-free voice & 60 fps HUD waves, Nemotron dual-fallback (single-step only), **generic name-based messaging (`doom/message_skill.py`, WhatsApp Desktop UIA verified visible: `Search or start a new chat`, `DataItem` list)**
+- **Now**: Complete (54/54 unit tests green; zero hardcoded contacts/numbers)
 - **Next**: Owner manual eye/ear checks (wave smoothness, false triggers with music, echo/cooldown)
 - **Blockers**: `gemini-2.5-computer-use-preview-10-2025` returns `429 RESOURCE_EXHAUSTED` on free-tier `GEMINI_API_KEY`
 

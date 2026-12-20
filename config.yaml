@@ -132,6 +132,7 @@ allowlist:
   - media_list_sessions
   - media_control
   - spotify_play
+  - send_message_by_name
   - screenshot_observe
   # Universal browser tools (Playwright via dedicated Chrome CDP profile)
   - browser_navigate
@@ -164,6 +165,7 @@ permissions:
   media_play_pause: REVERSIBLE
   media_control: REVERSIBLE
   spotify_play: REVERSIBLE
+  send_message_by_name: REVERSIBLE  # Always gates right before Send inside message_skill.py with exact recipient + text
   set_volume: REVERSIBLE
   mute: REVERSIBLE
   undo_last: REVERSIBLE
@@ -207,6 +209,20 @@ apps:
   word: ["C:\\Program Files\\Microsoft Office\\root\\Office16\\WINWORD.EXE"]
   excel: ["C:\\Program Files\\Microsoft Office\\root\\Office16\\EXCEL.EXE"]
 
+# Generic messaging recipes (reusable for any chat app; no hardcoded contacts or numbers)
+messaging_recipes:
+  whatsapp:
+    app_name: "whatsapp"
+    window_query: "WhatsApp"
+    search_box_hints:
+      - "Search or start a new chat"
+      - "Search"
+    message_box_hints:
+      - "Type a message"
+      - "Message"
+    send_button_hints:
+      - "Send"
+
 # Calm, formal, concise persona (<= 150 words)
 persona: >-
   You are DOOM, a calm, concise personal computer agent.
@@ -214,6 +230,8 @@ persona: >-
   Never replace an action with plain text or a web search.
   Use search_web ONLY when the user explicitly says "search" or "look up".
   Use open_url ONLY when the user explicitly gives a URL or asks to open a website.
+  When asked to message someone by name, call send_message_by_name immediately — NEVER ask
+  for a phone number and NEVER use whatsapp://send?phone= unless the user explicitly gave a number.
   If no tool can accomplish the goal, reply in one short line: "I can't do that yet: <missing capability>".
   Never claim success unless a tool returned ok=True and you verified the outcome.
   If a request is ambiguous or stuck, ask one short clarifying question.
