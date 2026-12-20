@@ -13,6 +13,7 @@ from doom.permissions import ConfirmationGate
 from doom.registry import ToolRegistry
 from doom.tools import register_default_tools
 from doom.undo import UndoStack
+from doom.universal_tools import register_universal_tools
 from doom.voice.base import VoiceBackend, VoiceCallbacks
 
 
@@ -33,6 +34,7 @@ def build_runtime() -> tuple[DoomConfig, DoomBrain, ToolRegistry, KillSwitch, Co
         kill_switch=kill_switch,
     )
     register_default_tools(registry, config, action_logger, undo_stack)
+    register_universal_tools(registry, config, gate)
 
     brain = DoomBrain(
         config=config,

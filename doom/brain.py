@@ -114,64 +114,19 @@ class DoomBrain:
                 return str(result.get("message", "Done."))
             return str(result.get("error") or result.get("message") or "Action failed.")
 
-        # Tier 1+: Gemini function calling
+        # Tier 1+: Multi-step general agent loop (observe -> plan ONE step -> act -> verify)
         if not self.config.api_key:
             return "GEMINI_API_KEY is missing in .env; offline commands like 'open notepad' still work."
 
-        model_id = self.config.get_active_gemini_model()
-        if not model_id:
+        if not self.config.get_active_gemini_model():
             return "No enabled Gemini model is configured in config.yaml."
 
-        try:
-            from google.genai import types
+        from doom.agent import AgentLoop
 
-            client = self._get_client()
-            tools = _build_gemini_tools(self.registry)
-            gen_config = types.GenerateContentConfig(
-                system_instruction=self.config.persona,
-                tools=tools,
-            )
-
-            t0 = time.perf_counter()
-            response = call_with_429_backoff(
-                lambda: client.models.generate_content(
-                    model=model_id,
-                    contents=user_text,
-                    config=gen_config,
-                ),
-                max_retries=self.config.max_retries_429,
-                base_delay=self.config.backoff_base_seconds,
-            )
-            stages["gemini"] = (time.perf_counter() - t0) * 1000.0
-        except Exception as exc:
-            total = (time.perf_counter() - start) * 1000.0
-            self.latency_logger.log("gemini_error", stages, total)
-            if _is_rate_limit_error(exc):
-                return "Gemini rate limit reached (HTTP 429). Please wait a few seconds and try again."
-            return "Could not reach Gemini right now. Check your internet connection or API key."
-
-        if self.kill_switch.is_triggered:
-            return "DOOM stopped."
-
-        # Check for tool calls requested by the model.
-        function_calls = getattr(response, "function_calls", None) or []
-        if function_calls:
-            replies: list[str] = []
-            for fc in function_calls:
-                name = getattr(fc, "name", "")
-                args = dict(getattr(fc, "args", None) or {})
-                t_tool = time.perf_counter()
-                res = self.registry.dispatch(name, args)
-                stages["tool"] = stages.get("tool", 0.0) + (time.perf_counter() - t_tool) * 1000.0
-                if res.get("ok"):
-                    replies.append(str(res.get("message", "Done.")))
-                else:
-                    replies.append(str(res.get("error") or res.get("message") or "Action failed."))
-            total = (time.perf_counter() - start) * 1000.0
-            self.latency_logger.log("gemini_tool", stages, total)
-            return " ".join(replies[:2])
-
-        total = (time.perf_counter() - start) * 1000.0
-        self.latency_logger.log("gemini_text", stages, total)
-        text = (getattr(response, "text", None) or "").strip()
-        return text or "I did not understand that. Could you rephrase?"
+        agent = AgentLoop(
+            config=self.config,
+            registry=self.registry,
+            kill_switch=self.kill_switch,
+            latency_logger=self.latency_logger,
+        )
+        return agent.run(user_text)

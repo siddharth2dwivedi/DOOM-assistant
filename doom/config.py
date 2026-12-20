@@ -58,6 +58,10 @@ class DoomConfig:
     persona: str
     allowed_uri_schemes: set[str] = field(default_factory=set)
     ui_config: dict[str, Any] = field(default_factory=dict)
+    agent_max_steps: int = 8
+    agent_max_gemini_requests: int = 8
+    agent_step_timeout_seconds: int = 10
+    agent_max_ui_elements: int = 40
 
     def get_active_gemini_model(self) -> str | None:
         """Return the model_id for the active enabled Gemini tier, or None."""
@@ -92,6 +96,7 @@ def load_config(
     models_sec = raw.get("models", {})
     voice_sec = raw.get("voice", {})
     wake_sec = raw.get("wake_word", {})
+    agent_sec = raw.get("agent", {})
 
     tiers = [
         ModelTier(
@@ -149,4 +154,8 @@ def load_config(
         persona=str(raw.get("persona", "")).strip(),
         allowed_uri_schemes={str(s).strip().lower().rstrip(":") for s in raw.get("allowed_uri_schemes", [])},
         ui_config=dict(raw.get("ui", {})),
+        agent_max_steps=int(agent_sec.get("max_steps", 8)),
+        agent_max_gemini_requests=int(agent_sec.get("max_gemini_requests_per_command", 8)),
+        agent_step_timeout_seconds=int(agent_sec.get("step_timeout_seconds", 10)),
+        agent_max_ui_elements=int(agent_sec.get("max_ui_elements", 40)),
     )

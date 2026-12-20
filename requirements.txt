@@ -12,6 +12,13 @@ sounddevice==0.5.6
 numpy==2.5.5
 customtkinter==6.0.0
 groq==1.7.0
+# Milestone 1.5a universal agent dependencies
+pywinauto==0.6.9
+pywin32==312
+winrt-runtime==4.2.1
+winrt-windows-media-control>=4!10.0.28000.3231
+mss==10.2.0
+pillow==13.0.0
 
 # Optional (install only if needed):
 # faster-whisper==1.2.1   # fallback STT when Gemini Live API is unavailable
