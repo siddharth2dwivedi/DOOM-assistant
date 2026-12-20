@@ -1,42 +1,36 @@
-# DOOM — Personal Voice Assistant (Phase 1)
+# DOOM — Personal Computer Agent
 
-Lightweight Windows 11 voice assistant with a dark-monarch Dynamic Island UI, offline fast-path commands, Gemini Live API (with local fallback), permission levels, confirmation gate, kill switch, undo, and action logging.
+Lightweight Windows 11 voice & computer agent with a dark-monarch WebView2 HUD, strict push-to-talk (Groq Whisper → Gemini text function calling → Windows SAPI TTS), offline fast-path rules, config-driven safety gates, SQLite local memory, plugins, MCP client, and universal UIA / SMTC / Playwright CDP control.
 
 ## Setup (<= 10 commands)
 
 ```powershell
-# 1. Open project folder
 cd c:\Users\siddh\Downloads\DOOM
-
-# 2. Create virtual environment
 python -m venv .venv
-
-# 3. Install dependencies
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-
-# 4. Copy .env template and add your GEMINI_API_KEY
-Copy-Item .env.example .env
-
-# 5. Run unit tests
+Copy-Item .env.example .env   # add GEMINI_API_KEY (and optional GROQ_API_KEY / NVIDIA_API_KEY)
 .\.venv\Scripts\python.exe -m pytest -v
-
-# 6. Try offline text mode (no API key needed)
 .\.venv\Scripts\python.exe -m doom --text "open notepad"
-
-# 7. Launch DOOM Dynamic Island UI + global hotkeys
 .\.venv\Scripts\python.exe -m doom
 ```
 
-## Hotkeys & Controls
-- **Push-to-talk / wake / barge-in**: `Ctrl+Alt+Space` (configurable in `config.yaml`)
-- **Kill switch (abort instantly)**: `Ctrl+Alt+Esc` or say `"DOOM stop"`
-- **Offline fast-path commands**: `open notepad`, `volume 30`, `mute`, `unmute`, `play pause`, `what's the time`, `undo`, `what did you do today`
+## `.env` Keys (never commit `.env`)
+- `GEMINI_API_KEY`: Required for agent planning, function calling, and optional Live API.
+- `GROQ_API_KEY`: Fast push-to-talk STT (`whisper-large-v3-turbo`, `~326–466 ms`).
+- `NVIDIA_API_KEY`: Optional fallback provider slot (`config.yaml` tier `fallback`, disabled by default).
 
-## Optional Features
-- **Fallback STT** (only if Gemini Live API fails): `.\.venv\Scripts\python.exe -m pip install faster-whisper`
-- **Wake word** (`hey_jarvis` placeholder): `.\.venv\Scripts\python.exe -m pip install openwakeword` and set `wake_word.enabled: true` in `config.yaml`.
+## Key `config.yaml` Options
+- `voice.backend`: `"hybrid"` (default strict PTT), `"live"` (optional Gemini Live), `"fallback"`.
+- `wake_word.enabled`: `false` by default (`hey_jarvis` placeholder via `openwakeword`).
+- `ui.mode`: `"hud"` (WebView2 `pywebview`) or `"island"` (CustomTkinter fallback). `ui.max_fps: 30`, `ui.pilot_cursor: false`.
+- `agent`: `max_steps: 10`, `max_gemini_requests_per_command: 10`, `max_ui_elements: 40`.
+- `confirm_rules`: Config-driven confirmation keywords (`send`, `delete`, `pay`, `buy`, `uninstall`, etc.) and `confirm_close_only_if_unsaved: true`.
+- `plugins.enabled`: List plugin names from `plugins/*.py` (all disabled by default).
+- `mcp_servers`: Add stdio MCP servers (tools default to `IRREVERSIBLE`; results are `DATA`).
+- `browser`: Attaches Playwright to a dedicated Chrome profile (`.doom_chrome_profile`, CDP port `9222`) — never downloads Chromium.
 
-## Safety
-- Secrets live only in `.env` (git-ignored) and are redacted from `logs/actions.jsonl`.
-- Mic audio stays in memory only and is never saved to disk.
-- All tools run through the allowlist in `config.yaml` with `READ` / `REVERSIBLE` / `IRREVERSIBLE` permission levels (unknown defaults to `IRREVERSIBLE`).
+## Privacy & Safety Notice
+- **First-run notice**: When screen observation (`screenshot_observe`) or Computer Use is active, in-memory screenshots are sent **only** to the chosen provider (`GEMINI_API_KEY`). They are never saved to disk.
+- Mic audio stays in RAM only (never saved to disk). Clipboard/selection are read only on explicit request and never logged.
+- `data/memory.db` (SQLite) is git-ignored and refuses passwords, API keys, card numbers, and OTP text.
+- Stop anytime: `Ctrl+Alt+Esc`, `"DOOM stop"`, press `Esc` twice in 1s, or nudge the mouse (`40px`).

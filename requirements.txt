@@ -21,6 +21,9 @@ mss==10.2.0
 pillow==13.0.0
 playwright==1.66.1
 pywebview==6.2.1
+# Part 3 & 4 (MCP SDK + optional wake word)
+mcp==2.4.0
+openwakeword==0.6.0
 
 # Optional (install only if needed):
 # faster-whisper==1.2.1   # fallback STT when Gemini Live API is unavailable
