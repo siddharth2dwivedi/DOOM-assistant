@@ -33,7 +33,7 @@ class UIEventBus:
 
     def unsubscribe(self, listener: UIListener) -> None:
         with self._lock:
-            self._listeners = [fn for fn in self._listeners if fn is not listener]
+            self._listeners = [fn for fn in self._listeners if fn != listener]
 
     def emit(self, kind: str, **data: Any) -> None:
         if kind == "state":
