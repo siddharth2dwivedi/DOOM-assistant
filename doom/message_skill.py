@@ -190,7 +190,24 @@ def _send_via_uia(
             # Keep only short single-line chat title candidates
             title_part = raw_name.splitlines()[0].strip()
             low = title_part.lower()
-            if any(skip in low for skip in ("search", "new chat", "chats", "status", "channels", "communities", "settings", "profile")):
+            if any(
+                skip in low
+                for skip in (
+                    "search",
+                    "new chat",
+                    "chats",
+                    "status",
+                    "channels",
+                    "communities",
+                    "settings",
+                    "profile",
+                    "contact info",
+                    "voice call",
+                    "video call",
+                    "attach",
+                    "send document",
+                )
+            ):
                 continue
             if title_part not in cand_elems:
                 candidates.append(title_part)
@@ -215,7 +232,8 @@ def _send_via_uia(
             return {"ok": False, "error": f"Found '{chosen}' in {app_label}, but could not open the chat."}
     time.sleep(0.6)
 
-    # Verify chat header contains the intended name before typing anything.
+    # Verify chat header contains the intended recipient name (ignore timestamps on DataItem rows).
+    # WhatsApp Desktop puts the open chat header past the sidebar elements, so do not stop at 60.
     header_texts: list[str] = []
     for elem in win.descendants():
         try:
@@ -225,13 +243,12 @@ def _send_via_uia(
                 name = (getattr(info, "name", "") or "").strip()
                 if name and len(name) <= 60:
                     header_texts.append(name)
-            if len(header_texts) >= 60:
-                break
         except Exception:
             continue
 
-    if not verify_chat_header(chosen, header_texts):
-        return {"ok": False, "error": f"Opened chat header did not match '{chosen}'. Stopped without sending."}
+    # Verify chat header contains the intended recipient name (ignore timestamps on DataItem rows).
+    if not verify_chat_header(recipient, header_texts):
+        return {"ok": False, "error": f"Header mismatch: opened chat did not match '{recipient}'. Stopped without sending."}
 
     # Focus message input box and type text WITHOUT sending yet.
     msg_box = None
@@ -255,16 +272,21 @@ def _send_via_uia(
         time.sleep(0.15)
         keyboard.send_keys(_escape_send_keys(message_text), with_spaces=True, pause=0.01)
 
+    # Clean timestamp suffix for display in the confirmation prompt
+    clean_recipient = re.sub(r"\s+\d{1,2}:\d{2}\s*(?:am|pm)?\s*$", "", chosen, flags=re.IGNORECASE).strip() or chosen
+    is_group = "group" in chosen.lower()
+    display_recipient = f"Group: {clean_recipient}" if is_group else clean_recipient
+
     # MANDATORY confirmation gate showing exact recipient name and exact message text.
     approved = confirmation_gate.request(
         "send_message_by_name",
-        {"app": app_label, "recipient": chosen, "message": message_text},
+        {"app": app_label, "recipient": display_recipient, "message": message_text},
     )
     if not approved:
         return {
             "ok": False,
-            "error": f"Message to {chosen} cancelled.",
-            "recipient": chosen,
+            "error": f"Message to {display_recipient} cancelled.",
+            "recipient": display_recipient,
             "message_preview": message_text,
         }
 
