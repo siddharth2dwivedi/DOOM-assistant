@@ -57,6 +57,10 @@ models:
       kind: gemini
       model_id: "gemini-3.6-flash"
       enabled: false
+    - name: fallback
+      kind: nvidia
+      model_id: ""  # Optional Nemotron fallback — add NVIDIA_API_KEY in .env to enable
+      enabled: false
   active_gemini_tier: "small"
   max_retries_429: 3
   backoff_base_seconds: 1.5
@@ -72,6 +76,11 @@ voice:
   fallback_whisper_model: "base"
   fallback_whisper_compute_type: "int8"
   max_record_seconds: 15
+
+plugins:
+  enabled: []  # List plugin names from plugins/*.py to enable (all disabled by default)
+
+mcp_servers: []  # Add MCP stdio servers here: {name, enabled, command, args, tools}
 
 wake_word:
   enabled: false

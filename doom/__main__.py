@@ -13,7 +13,9 @@ from doom.permissions import ConfirmationGate
 from doom.registry import ToolRegistry
 from doom.browser_tools import register_browser_tools
 from doom.context_tools import register_context_tools
+from doom.mcp_client import register_mcp_servers
 from doom.memory import MemoryStore, register_memory_tools
+from doom.plugins import load_enabled_plugins
 from doom.spotify_skill import register_spotify_skill
 from doom.tools import register_default_tools
 from doom.undo import UndoStack
@@ -45,6 +47,10 @@ def build_runtime() -> tuple[DoomConfig, DoomBrain, ToolRegistry, KillSwitch, Co
     register_memory_tools(registry, memory_store)
     browser_session = register_browser_tools(registry, config, gate)
     kill_switch.register_callback(browser_session.close)
+
+    # Part 3: Plugins (disabled unless listed in config.yaml) & MCP servers
+    load_enabled_plugins(registry, (config.raw.get("plugins") or {}).get("enabled", []))
+    register_mcp_servers(registry, list(config.raw.get("mcp_servers") or []))
 
     brain = DoomBrain(
         config=config,
