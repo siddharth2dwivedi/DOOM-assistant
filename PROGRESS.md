@@ -13,7 +13,7 @@
 - [x] M2: Voice backend (`HybridVoiceBackend` default strict PTT + optional `live`) + `pynput` hotkeys + barge-in + separate `time_to_first_audio_ms` / `tts_total_ms` log
 - [x] M3: Wake word (`openwakeword`, "hey jarvis") behind `wake_word.enabled: false`
 - [x] M4: Island UI + `theme.py` + `README.md` + Hinglish walkthrough
-- [x] M1.5a + Phase 2A base: `doom/agent.py`, `doom/safety.py` (config-driven), `doom/universal_tools.py`, `doom/browser_tools.py` (Playwright CDP, 30 tests passed)
+- [x] M1.5a + Phase 2A base: `doom/agent.py`, `doom/safety.py` (config-driven), `doom/universal_tools.py`, `doom/browser_tools.py` (Playwright CDP), `doom/spotify_skill.py` (generic English + Hindi/Hinglish Spotify playback, 33 tests passed)
 
 ## Roadmap (NOT Phase 1)
 - Phase 2: Context awareness (active window, selection, clipboard on request), editable local memory ("forget this"), Playwright browser tools.

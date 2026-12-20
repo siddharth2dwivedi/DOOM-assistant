@@ -12,6 +12,7 @@ from doom.logger import ActionLogger, LatencyLogger
 from doom.permissions import ConfirmationGate
 from doom.registry import ToolRegistry
 from doom.browser_tools import register_browser_tools
+from doom.spotify_skill import register_spotify_skill
 from doom.tools import register_default_tools
 from doom.undo import UndoStack
 from doom.universal_tools import register_universal_tools
@@ -36,6 +37,7 @@ def build_runtime() -> tuple[DoomConfig, DoomBrain, ToolRegistry, KillSwitch, Co
     )
     register_default_tools(registry, config, action_logger, undo_stack)
     register_universal_tools(registry, config, gate)
+    register_spotify_skill(registry, config)
     browser_session = register_browser_tools(registry, config, gate)
     kill_switch.register_callback(browser_session.close)
 

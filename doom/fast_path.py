@@ -50,4 +50,11 @@ def match_fast_path(text: str, known_apps: dict[str, list[str]]) -> tuple[str, d
         if app_name in known_apps:
             return "open_app", {"app_name": app_name}
 
+    from doom.spotify_skill import parse_playback_request
+
+    playback = parse_playback_request(cleaned)
+    if playback is not None:
+        query, kind = playback
+        return "spotify_play", {"query": query, "kind": kind}
+
     return None

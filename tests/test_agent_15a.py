@@ -153,7 +153,7 @@ def test_play_song_does_not_substitute_search_web(tmp_path: Path) -> None:
 
     agent = AgentLoop(cfg, reg, ks, lat, planner_fn=honest_planner)
     with patch.object(reg, "dispatch", side_effect=tracking_dispatch):
-        reply = agent.run("play song Blinding Lights on Spotify")
+        reply = agent.run("play song sample track alpha on Spotify")
     assert "search_web" not in called_tools
     assert "open_url" not in called_tools
     assert "i can't do that yet" in reply.lower()

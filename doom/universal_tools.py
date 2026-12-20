@@ -81,6 +81,23 @@ def _find_window(title_query: str) -> dict[str, Any] | None:
     return None
 
 
+def _find_window_by_process(proc_name: str) -> dict[str, Any] | None:
+    """Find a visible top-level window owned by a process name (e.g. Spotify.exe)."""
+    import psutil
+
+    target = proc_name.strip().lower().removesuffix(".exe")
+    if not target:
+        return None
+    for win in _list_top_windows():
+        try:
+            pname = psutil.Process(win["pid"]).name().lower().removesuffix(".exe")
+            if pname == target:
+                return win
+        except (psutil.NoSuchProcess, psutil.AccessDenied):
+            continue
+    return None
+
+
 async def _smtc_list_sessions_async() -> list[dict[str, Any]]:
     from winrt.windows.media.control import GlobalSystemMediaTransportControlsSessionManager as Mgr
 

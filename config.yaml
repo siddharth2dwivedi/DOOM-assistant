@@ -108,6 +108,7 @@ allowlist:
   - close_app
   - media_list_sessions
   - media_control
+  - spotify_play
   - screenshot_observe
   # Universal browser tools (Playwright via dedicated Chrome CDP profile)
   - browser_navigate
@@ -131,6 +132,7 @@ permissions:
   browser_read_page: READ
   media_play_pause: REVERSIBLE
   media_control: REVERSIBLE
+  spotify_play: REVERSIBLE
   set_volume: REVERSIBLE
   mute: REVERSIBLE
   undo_last: REVERSIBLE
