@@ -412,18 +412,6 @@ def register_universal_tools(
         if window_title.strip():
             focus_window(window_title)
 
-        # Prevent press_enter=True from silently sending messages in chat/mail windows.
-        if press_enter:
-            fg_now = _get_foreground_title().lower()
-            send_hints = ("whatsapp", "telegram", "slack", "discord", "mail", "gmail", "outlook", "messages", "chat")
-            if any(h in fg_now for h in send_hints) and "send" in config.confirm_labels:
-                approved = confirmation_gate.request(
-                    "type_text",
-                    {"window": _get_foreground_title()[:60], "text": text[:60], "reason": "Enter may send a message"},
-                )
-                if not approved:
-                    return {"ok": False, "error": "Send cancelled by user confirmation gate."}
-
         from pywinauto import keyboard
 
         formatted = _send_keys_string(keys)
