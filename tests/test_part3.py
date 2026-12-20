@@ -70,5 +70,6 @@ def test_model_router_picks_tier_and_respects_caps() -> None:
 
     router.record("small")
     router.record("small")
-    # Small exhausted -> escalates to fallback provider
-    assert router.pick().tier_name == "fallback"
+    # Small exhausted -> escalates to fallback provider for single-step calls only
+    assert router.pick(multi_step=False).tier_name == "fallback"
+    assert router.pick(multi_step=True).tier_name == "local"

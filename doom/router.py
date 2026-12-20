@@ -35,8 +35,12 @@ class ModelRouter:
                 return t
         return None
 
-    def pick(self, *, failures: int = 0, complex_goal: bool = False) -> RouteDecision:
-        """Choose the cheapest capable enabled tier under its per-command cap."""
+    def pick(self, *, failures: int = 0, complex_goal: bool = False, multi_step: bool = False) -> RouteDecision:
+        """Choose the cheapest capable enabled tier under its per-command cap.
+
+        Nemotron fallback is restricted to simple single-step tool calls (multi_step=False)
+        based on measured 1/3 multi-step pass rate vs Gemini.
+        """
         if (failures >= 2 or complex_goal):
             large = self._find_tier("large")
             if large and self.usage.get("large", 0) < self.provider_cap:
@@ -46,9 +50,11 @@ class ModelRouter:
         if small and self.usage.get("small", 0) < self.provider_cap:
             return RouteDecision(small.name, small.kind, small.model_id)
 
-        fb = self._find_tier("fallback")
-        if fb and self.usage.get("fallback", 0) < self.provider_cap:
-            return RouteDecision(fb.name, fb.kind, fb.model_id)
+        if not multi_step:
+            for name in ("fallback", "fallback_2"):
+                fb = self._find_tier(name)
+                if fb and self.usage.get(name, 0) < self.provider_cap:
+                    return RouteDecision(fb.name, fb.kind, fb.model_id)
 
         return RouteDecision("local", "rules", None)
 
