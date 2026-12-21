@@ -1,8 +1,8 @@
 # DOOM Progress
 
 ## Status
-- **Done**: M1–M4, M1.5a, Pilot port, WebView2 HUD, Part 2, Part 3, Hands-free voice, Nemotron single-step fallback, generic name-based messaging, shared text pipeline (`doom/text_output.py`), **Double Shift hotkey (`doom/voice/double_shift.py`), reused Groq keep-alive client + silence trimming + retry-once (no faster-whisper nagging), polished HUD animations + `reduced_motion`**
-- **Now**: Complete (66/66 unit tests green)
+- **Done**: M1–M4, M1.5a, Pilot port, WebView2 HUD, Part 2, Part 3, Hands-free voice, Nemotron single-step fallback, generic name-based messaging, shared text pipeline, Double Shift hotkey, **Universal Generality Architecture (`AGENTS.md` rule + anti-hardcode test, `doom/resolver.py`, `doom/apps_index.py` indexing 144 Start Menu apps, `doom/ui_actions.py`, `doom/failure.py`, `doom/conversation.py`, `doom/voice/tts_select.py`, action-category `confirm_rules`, user-cancel hard stop)**
+- **Now**: Complete (111/111 tests green; zero hardcoded personal/song names)
 - **Next**: Owner manual eye/ear checks (wave smoothness, false triggers with music, echo/cooldown)
 - **Blockers**: `gemini-2.5-computer-use-preview-10-2025` returns `429 RESOURCE_EXHAUSTED` on free-tier `GEMINI_API_KEY`
 

@@ -4,6 +4,11 @@
 - Keep all colours and fonts in `doom/ui/theme.py`.
 - Keep backend logic UI-independent behind `doom/ui/events.py`.
 
+## Generality rule
+- No personal names, contact names, song names, or app-specific logic in code.
+- App-specific details live only as small data entries in `config.yaml` (aliases, overrides, recipes).
+- Every feature must be proven with multiple diverse targets (parametrized tests with 10+ names per kind, and real runs across 3+ targets).
+
 ## Text writing rules
 - Route every tool that writes, types, pastes, or searches text through `doom/text_output.py`. No tool may call `send_keys` directly on raw model text.
 - Normalize `\n` / `\t` / `\\n`, strip stray markdown fences or wrapping quotes, and preserve Unicode (Hindi, emoji) and special characters.

@@ -11,8 +11,10 @@ from doom.killswitch import KillSwitch
 from doom.logger import ActionLogger, LatencyLogger
 from doom.permissions import ConfirmationGate
 from doom.registry import ToolRegistry
+from doom.apps_index import AppsIndex
 from doom.browser_tools import register_browser_tools
 from doom.context_tools import register_context_tools
+from doom.conversation import ConversationMemory
 from doom.mcp_client import register_mcp_servers
 from doom.memory import MemoryStore, register_memory_tools
 from doom.message_skill import register_message_skill
@@ -40,7 +42,8 @@ def build_runtime() -> tuple[DoomConfig, DoomBrain, ToolRegistry, KillSwitch, Co
         confirmation_gate=gate,
         kill_switch=kill_switch,
     )
-    register_default_tools(registry, config, action_logger, undo_stack)
+    apps_index = AppsIndex()
+    register_default_tools(registry, config, action_logger, undo_stack, apps_index=apps_index)
     register_universal_tools(registry, config, gate)
     register_spotify_skill(registry, config)
     register_context_tools(registry)

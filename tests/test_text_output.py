@@ -53,9 +53,9 @@ def test_placeholder_detection_and_template_opt_in() -> None:
     assert "[Date]" in hits
     assert "<End Date>" in hits
     assert "xxx" in hits
-    assert find_placeholders("Dear Sir, I need leave from 5 January to 19 January. Regards, Siddharth") == []
+    assert find_placeholders("Dear Sir, I need leave from 5 January to 19 January. Regards, Alex") == []
     assert allow_placeholders_requested("write a leave request template") is True
-    assert allow_placeholders_requested("write a leave request for Siddharth") is False
+    assert allow_placeholders_requested("write a leave request for Alex") is False
 
 
 def test_type_text_rejects_placeholders_unless_allowed(tmp_path: Path) -> None:

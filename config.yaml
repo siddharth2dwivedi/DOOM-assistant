@@ -17,10 +17,27 @@ browser:
   profile_dir: ".doom_chrome_profile"
   chrome_exe: "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"
 
+conversation:
+  max_turns: 10  # In-memory only; cleared on exit or "forget this conversation"
+
+# Generic relation aliases (no personal names hardcoded)
+relation_aliases:
+  mother: ["mom", "mum", "mummy", "maa", "ma", "ammi"]
+  father: ["dad", "daddy", "papa", "appa", "abbu"]
+  brother: ["bhai", "bro", "bhaiya"]
+  sister: ["didi", "sis", "behen"]
+
 # Config-driven confirmation rules (NO confirmation for ordinary reversible actions)
-# Confirm ONLY for: sending message/email, deleting files, payments/purchases,
-# closing an app that has unsaved work, and uninstalling.
+# Decided by action category across all tools, plugins, and MCP tools:
 confirm_rules:
+  categories:
+    - send_message
+    - send_email
+    - delete
+    - pay_or_buy
+    - close_unsaved
+    - uninstall
+    - post_publicly
   labels:
     - send
     - delete

@@ -61,6 +61,7 @@ def create_tools(
     action_logger: ActionLogger,
     undo_stack: UndoStack,
     undo_file: Path | None = None,
+    apps_index: Any | None = None,
 ) -> dict[str, tuple[str, Any, dict[str, Any]]]:
     """Build tool definitions bound to config, logger, and undo stack."""
     persisted_undo_path = undo_file or DEFAULT_UNDO_FILE
@@ -68,18 +69,37 @@ def create_tools(
     def open_app(app_name: str) -> dict[str, Any]:
         key = app_name.strip().lower()
         cmd = config.apps.get(key)
-        if not cmd:
-            return {"ok": False, "error": f"I don't know the app '{app_name}'. Add it in config.yaml."}
-        target = cmd[0]
-        # URI schemes (e.g. spotify:, whatsapp:, ms-settings:) only allowed if listed in config.yaml.
-        if target.endswith(":"):
-            scheme = target[:-1].strip().lower()
-            if scheme not in config.allowed_uri_schemes:
-                return {"ok": False, "error": f"URI scheme '{scheme}:' is not allowed in config.yaml."}
-            os.startfile(target)  # type: ignore[attr-defined]
-        else:
-            subprocess.Popen(cmd, shell=False)
-        return {"ok": True, "message": f"Opened {key}."}
+        if cmd:
+            target = cmd[0]
+            # URI schemes (e.g. spotify:, whatsapp:, ms-settings:) only allowed if listed in config.yaml.
+            if target.endswith(":"):
+                scheme = target[:-1].strip().lower()
+                if scheme not in config.allowed_uri_schemes:
+                    return {"ok": False, "step_failed": "uri_allowlist", "reason": f"URI scheme '{scheme}:' is not allowed.", "error": f"URI scheme '{scheme}:' is not allowed in config.yaml."}
+                os.startfile(target)  # type: ignore[attr-defined]
+            else:
+                subprocess.Popen(cmd, shell=False)
+            return {"ok": True, "message": f"Opened {key}."}
+
+        # Universal fallback: resolve against indexed Start Menu apps (no per-app config needed).
+        if apps_index is not None:
+            res, app = apps_index.resolve(app_name)
+            if res.status == "unique" and app is not None:
+                return apps_index.launch(app)
+            if res.status == "ambiguous":
+                return {
+                    "ok": False,
+                    "step_failed": "resolve_app",
+                    "reason": res.message(),
+                    "error": res.message(),
+                    "ambiguous": True,
+                }
+        return {
+            "ok": False,
+            "step_failed": "resolve_app",
+            "reason": f"I don't know the app '{app_name}'.",
+            "error": f"I don't know the app '{app_name}'. Add it in config.yaml.",
+        }
 
     def open_url(url: str) -> dict[str, Any]:
         cleaned = url.strip()
@@ -249,8 +269,9 @@ def register_default_tools(
     action_logger: ActionLogger,
     undo_stack: UndoStack,
     undo_file: Path | None = None,
+    apps_index: Any | None = None,
 ) -> None:
     """Register all Phase 1 built-in tools into the given registry."""
-    specs = create_tools(config, action_logger, undo_stack, undo_file=undo_file)
+    specs = create_tools(config, action_logger, undo_stack, undo_file=undo_file, apps_index=apps_index)
     for name, (desc, func, params) in specs.items():
         registry.register(name, desc, func, params)

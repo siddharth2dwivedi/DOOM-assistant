@@ -295,6 +295,10 @@ class AgentLoop:
 
                 ok = bool(result.get("ok", False))
                 summary = str(result.get("message") or result.get("error") or "")
+
+                # User cancellation is a HARD STOP (never retry after user cancels/denies).
+                if not ok and ("cancelled" in summary.lower() or result.get("user_cancelled")):
+                    return summary or "Cancelled by user."
                 # Preserve compact observation data (elements/windows/sessions) so the model is not blind.
                 if not summary:
                     if "elements" in result:
