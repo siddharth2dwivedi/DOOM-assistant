@@ -93,13 +93,13 @@ power_actions:
 
 # Optional local-only speaker verification (no torch, no cloud upload, embedding only)
 speaker_verification:
-  enabled: false  # Keep disabled until ONNX speaker-ID model download is approved
-  model_path: "models/speaker_embedding.onnx"
+  enabled: false  # Keep disabled until ONNX model is downloaded & enrolled
+  model_path: "data/models/3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx"
   voiceprint_path: "data/voiceprint.npz"
-  threshold: 0.72
+  threshold: 0.80  # Strict default (prefer false reject over false accept)
   enrollment_phrases: 3
   required_categories:
-    - power_action
+    - power_action  # Also supports: send_message, delete, pay
 
 hotkeys:
   push_to_talk: "<ctrl>+<alt>+<space>"

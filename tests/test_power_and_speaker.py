@@ -13,7 +13,7 @@ from doom.fast_path import match_fast_path
 from doom.killswitch import KillSwitch
 from doom.logger import ActionLogger
 from doom.permissions import ConfirmationGate
-from doom.power_tools import build_power_command, execute_power_abort, register_power_tools
+from doom.power_tools import accept_confirmation, build_power_command, execute_power_abort, register_power_tools
 from doom.registry import ToolRegistry
 from doom.speaker_id import SpeakerVerifier, cosine_similarity
 from doom.verifier import NON_IDEMPOTENT_TOOLS, is_safe_to_retry
@@ -149,3 +149,31 @@ def test_failed_voice_match_falls_back_to_onscreen_confirm(tmp_path) -> None:
     res = reg.dispatch("power_action", {"kind": "restart"})
     assert res["ok"] is False
     assert popen_calls == []
+
+
+def test_spoken_yes_rejected_without_verified_voice_id(tmp_path) -> None:
+    # Spoken 'yes' MUST be rejected when voice ID is required and not verified
+    assert accept_confirmation("spoken", voice_verified=False, voice_id_required=True) is False
+    assert accept_confirmation("voice", voice_verified=False, voice_id_required=True) is False
+    # On-screen click is accepted
+    assert accept_confirmation("ui", voice_verified=False, voice_id_required=True) is True
+    assert accept_confirmation("onscreen", voice_verified=False, voice_id_required=True) is True
+    # Spoken 'yes' accepted ONLY when voice ID actually passed
+    assert accept_confirmation("spoken", voice_verified=True, voice_id_required=True) is True
+    # Timeout / empty / unknown is always cancel
+    assert accept_confirmation("timeout", voice_verified=True, voice_id_required=True) is False
+    assert accept_confirmation("", voice_verified=True, voice_id_required=True) is False
+
+    # Verify power_action prompt flags require_onscreen_only=True when voice ID is disabled
+    seen_prompts: list[dict] = []
+    cfg = load_config()
+    ks = KillSwitch()
+    log = ActionLogger(tmp_path / "actions.jsonl")
+    answers = iter([True, False])
+    gate = ConfirmationGate(lambda name, args: (seen_prompts.append(args), next(answers, False))[1])
+    reg = ToolRegistry(cfg.allowlist, cfg.permissions, log, gate, ks)
+    register_power_tools(reg, cfg, gate, ks, log, popen_fn=lambda *a, **kw: None)
+    reg.dispatch("power_action", {"kind": "shutdown", "countdown_seconds": 30})
+    inner_prompt = seen_prompts[-1]
+    assert inner_prompt["require_onscreen_only"] is True
+    assert inner_prompt["allow_spoken_confirm"] is False

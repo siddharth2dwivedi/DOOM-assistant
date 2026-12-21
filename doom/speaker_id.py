@@ -18,7 +18,12 @@ from typing import Any, Callable
 import numpy as np
 
 DEFAULT_VOICEPRINT_PATH = Path(__file__).resolve().parent.parent / "data" / "voiceprint.npz"
-DEFAULT_MODEL_PATH = Path(__file__).resolve().parent.parent / "models" / "speaker_embedding.onnx"
+DEFAULT_MODEL_PATH = (
+    Path(__file__).resolve().parent.parent
+    / "data"
+    / "models"
+    / "3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx"
+)
 
 
 def cosine_similarity(a: np.ndarray, b: np.ndarray) -> float:

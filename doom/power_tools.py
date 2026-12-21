@@ -29,6 +29,27 @@ from doom.universal_tools import _list_top_windows
 DEFAULT_ALLOWED_KINDS = ("shutdown", "restart", "sleep", "hibernate", "lock", "sign_out")
 
 
+def accept_confirmation(
+    source: str,
+    *,
+    voice_verified: bool,
+    voice_id_required: bool,
+) -> bool:
+    """Reject spoken 'yes' unless voice ID is NOT required OR the utterance passed speaker verification.
+
+    On-screen gold CONFIRM click ('ui' / 'click' / 'onscreen') is always valid.
+    Timeout / empty / unknown source is always False (cancel, never yes).
+    """
+    src = (source or "").strip().lower()
+    if src in {"ui", "click", "onscreen", "button"}:
+        return True
+    if src in {"spoken", "voice"}:
+        if voice_id_required and not voice_verified:
+            return False
+        return True
+    return False
+
+
 def build_power_command(kind: str, countdown_seconds: int = 10) -> list[str] | None:
     """Return fixed allowlisted argument list for `kind`, or None if disallowed."""
     k = (kind or "").strip().lower().replace(" ", "_").replace("-", "_")
@@ -137,8 +158,11 @@ def register_power_tools(
             }
 
         # Optional speaker verification (extra factor ONLY — never bypasses the confirmation gate).
+        sp_cfg = dict(config.raw.get("speaker_verification") or {})
+        req_cats = {str(c).strip().lower() for c in sp_cfg.get("required_categories", ["power_action"])}
+        voice_id_required = ("power_action" in req_cats) or ("power" in req_cats)
         voice_verified = False
-        voice_note = "Speaker verification not enabled."
+        voice_note = "Speaker verification not enabled — on-screen CONFIRM click required (spoken 'yes' rejected)."
         if is_heavy and speaker_verifier is not None and speaker_verifier.enabled:
             vr = speaker_verifier.verify(None)
             voice_verified = vr.verified
@@ -148,11 +172,14 @@ def register_power_tools(
             _log_power(k, voice_verified, "kill_switch_before_confirm")
             return {**make_failure("kill_switch", "Cancelled by kill switch."), "user_cancelled": True}
 
+        require_onscreen_only = bool(voice_id_required and not voice_verified)
         prompt_details: dict[str, Any] = {
             "action": k.upper(),
             "countdown_seconds": cd if k in {"shutdown", "restart"} else 0,
             "voice_verified": voice_verified,
             "voice_note": voice_note,
+            "require_onscreen_only": require_onscreen_only,
+            "allow_spoken_confirm": not require_onscreen_only,
             "summary": f"About to {k.replace('_', ' ')} this PC"
             + (f" in {cd}s (cancelable with 'ruko', Esc twice, or Ctrl+Alt+Esc)." if k in {"shutdown", "restart"} else "."),
         }
