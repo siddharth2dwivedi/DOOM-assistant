@@ -50,10 +50,14 @@ class _HudApi:
         on_confirm: Callable[[bool], None],
         on_toggle_listen: Callable[[], None],
         on_toggle_mute: Callable[[], bool],
+        on_set_wake_enabled: Callable[[bool], None],
+        on_submit_text: Callable[[str], None],
     ) -> None:
         self._on_confirm = on_confirm
         self._on_toggle_listen = on_toggle_listen
         self._on_toggle_mute = on_toggle_mute
+        self._on_set_wake_enabled = on_set_wake_enabled
+        self._on_submit_text = on_submit_text
 
     def resolve_confirm(self, approved: bool) -> None:
         self._on_confirm(bool(approved))
@@ -63,6 +67,12 @@ class _HudApi:
 
     def toggle_mute(self) -> bool:
         return bool(self._on_toggle_mute())
+
+    def set_wake_enabled(self, enabled: bool) -> None:
+        self._on_set_wake_enabled(bool(enabled))
+
+    def submit_text(self, text: str) -> None:
+        self._on_submit_text(str(text or ""))
 
 
 class DoomHud:
@@ -86,6 +96,8 @@ class DoomHud:
         self._pilot_cursor = bool(pilot_cursor)
         self._on_toggle_listen: Callable[[], None] = on_toggle_listen or (lambda: None)
         self._on_toggle_mute: Callable[[], bool] = on_toggle_mute or (lambda: False)
+        self._on_set_wake_enabled: Callable[[bool], None] = lambda _en: None
+        self._on_submit_text: Callable[[str], None] = lambda _txt: None
         self._muted = False
         self._window: Any | None = None
         self._hwnd = 0
@@ -120,6 +132,18 @@ class DoomHud:
             pass
         self.bus.emit("muted", value=self._muted)
         return self._muted
+
+    def _handle_set_wake_enabled(self, enabled: bool) -> None:
+        try:
+            self._on_set_wake_enabled(bool(enabled))
+        except Exception:
+            pass
+
+    def _handle_submit_text(self, text: str) -> None:
+        cleaned = (text or "").strip()
+        if not cleaned:
+            return
+        threading.Thread(target=self._on_submit_text, args=(cleaned,), daemon=True, name="doom-hud-text").start()
 
     def _on_event(self, event: UIEvent) -> None:
         if not self._ready:
@@ -176,7 +200,13 @@ class DoomHud:
         import webview
 
         html_path = Path(__file__).resolve().parent / "hud.html"
-        api = _HudApi(self._resolve_confirm, self._handle_toggle_listen, self._handle_toggle_mute)
+        api = _HudApi(
+            self._resolve_confirm,
+            self._handle_toggle_listen,
+            self._handle_toggle_mute,
+            self._handle_set_wake_enabled,
+            self._handle_submit_text,
+        )
         w, h = theme.REACTOR_WIDTH, theme.REACTOR_HEIGHT
         sw = int(ctypes.windll.user32.GetSystemMetrics(0))
         sh = int(ctypes.windll.user32.GetSystemMetrics(1))

@@ -26,49 +26,44 @@
   }
   .reactor-box {
     position: relative;
-    width: 184px;
-    height: 184px;
+    width: 196px;
+    height: 196px;
     cursor: pointer;
-    transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), filter 220ms ease;
+    transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
     display: flex;
     align-items: center;
     justify-content: center;
   }
   .reactor-box:hover { transform: scale(1.035); }
-  .reactor-box.active { transform: scale(1.08); }
+  .reactor-box.active { transform: scale(1.075); }
   .reduced-motion .reactor-box { transition: none !important; }
-  canvas#reactor {
-    width: 100%;
-    height: 100%;
-    display: block;
-    background: transparent;
-  }
+  canvas#reactor { width: 100%; height: 100%; display: block; background: transparent; }
   .ripple {
     position: absolute;
-    width: 112px;
-    height: 112px;
+    width: 118px;
+    height: 118px;
     border-radius: 50%;
-    border: 1px solid var(--glow, #3DFF9A);
+    border: 1.5px solid var(--glow, #3DFF9A);
     opacity: 0;
     pointer-events: none;
   }
   @keyframes doom-ripple {
-    0% { transform: scale(0.72); opacity: 0.75; }
-    100% { transform: scale(1.75); opacity: 0; }
+    0% { transform: scale(0.72); opacity: 0.78; }
+    100% { transform: scale(1.72); opacity: 0; }
   }
   .ripple.pulse { animation: doom-ripple 720ms cubic-bezier(0.22, 1, 0.36, 1) forwards; }
   .status-pill {
     margin-top: 2px;
-    min-width: 148px;
-    max-width: 316px;
-    padding: 4px 12px;
-    background: rgba(17, 26, 22, 0.86);
+    min-width: 186px;
+    max-width: 320px;
+    padding: 4px 10px;
+    background: rgba(17, 26, 22, 0.88);
     border: 1px solid var(--titanium, #4F5D57);
     clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px);
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
+    gap: 8px;
     transition: border-color 180ms ease, opacity 200ms ease;
   }
   .stage.state-wake .status-pill,
@@ -82,7 +77,7 @@
   .wordmark {
     font-size: 9px;
     font-weight: 700;
-    letter-spacing: 0.34em;
+    letter-spacing: 0.32em;
     color: var(--emerald, #19B36B);
   }
   .stage.state-confirm .wordmark { color: var(--gold, #C9A227); }
@@ -95,22 +90,24 @@
     text-transform: uppercase;
     white-space: nowrap;
   }
-  .mute-btn {
+  .pill-btn {
     border: none;
     background: transparent;
     color: var(--steel, #9AA8A3);
-    font-size: 10px;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
     cursor: pointer;
     padding: 0 2px;
-    letter-spacing: 0.04em;
   }
-  .mute-btn.muted { color: var(--danger, #D64545); }
+  .pill-btn.muted { color: var(--danger, #D64545); }
+  .pill-btn:hover { color: var(--glow, #3DFF9A); }
   .message-row {
     display: none;
-    margin-top: 4px;
+    margin-bottom: 4px;
     max-width: 316px;
     padding: 4px 10px;
-    background: rgba(17, 26, 22, 0.90);
+    background: rgba(17, 26, 22, 0.92);
     border: 1px solid var(--gunmetal, #1E2A25);
     font-size: 10px;
     color: var(--text, #E6EEEA);
@@ -120,11 +117,53 @@
     text-overflow: ellipsis;
   }
   .stage.show-msg .message-row { display: block; }
-  .confirm-row {
+  .settings-panel {
     display: none;
-    margin-top: 5px;
-    gap: 8px;
+    width: 280px;
+    margin-bottom: 6px;
+    padding: 8px 10px;
+    background: rgba(17, 26, 22, 0.95);
+    border: 1px solid var(--titanium, #4F5D57);
+    clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px);
+    font-size: 10px;
+    gap: 6px;
+    flex-direction: column;
   }
+  .stage.show-settings .settings-panel { display: flex; }
+  .settings-toggles { display: flex; gap: 6px; justify-content: space-between; }
+  .chip {
+    flex: 1;
+    border: 1px solid var(--titanium, #4F5D57);
+    background: rgba(30, 42, 37, 0.8);
+    color: var(--steel, #9AA8A3);
+    font-size: 9px;
+    font-weight: 600;
+    padding: 3px 4px;
+    cursor: pointer;
+    letter-spacing: 0.06em;
+  }
+  .chip.on { border-color: var(--emerald, #19B36B); color: var(--glow, #3DFF9A); }
+  .cmd-row { display: flex; gap: 4px; }
+  .cmd-input {
+    flex: 1;
+    border: 1px solid var(--gunmetal, #1E2A25);
+    background: rgba(7, 11, 9, 0.9);
+    color: var(--text, #E6EEEA);
+    font-size: 10px;
+    padding: 4px 6px;
+    outline: none;
+    user-select: text;
+  }
+  .cmd-send {
+    border: 1px solid var(--emerald, #19B36B);
+    background: transparent;
+    color: var(--emerald, #19B36B);
+    font-size: 9px;
+    font-weight: 700;
+    padding: 0 8px;
+    cursor: pointer;
+  }
+  .confirm-row { display: none; margin-bottom: 5px; gap: 8px; }
   .stage.state-confirm .confirm-row { display: flex; }
   .confirm-btn {
     border: 1px solid var(--gold, #C9A227);
@@ -136,14 +175,22 @@
     padding: 4px 14px;
     cursor: pointer;
   }
-  .confirm-btn.cancel {
-    border-color: var(--steel, #9AA8A3);
-    color: var(--steel, #9AA8A3);
-  }
+  .confirm-btn.cancel { border-color: var(--steel, #9AA8A3); color: var(--steel, #9AA8A3); }
 </style>
 </head>
 <body>
 <div class="stage state-idle" id="stage">
+  <div class="settings-panel" id="settingsPanel">
+    <div class="settings-toggles">
+      <button class="chip on" id="chipWake">WAKE: ON</button>
+      <button class="chip on" id="chipSfx">SFX: ON</button>
+      <button class="chip" id="chipMotion">MOTION: FULL</button>
+    </div>
+    <div class="cmd-row">
+      <input class="cmd-input" id="cmdInput" type="text" placeholder="Type command fallback..." />
+      <button class="cmd-send" id="cmdSend">RUN</button>
+    </div>
+  </div>
   <div class="message-row" id="messageRow"></div>
   <div class="confirm-row">
     <button class="confirm-btn" id="btnConfirm">CONFIRM</button>
@@ -151,12 +198,15 @@
   </div>
   <div class="reactor-box" id="reactorBox" title="Click to talk / stop">
     <div class="ripple" id="ripple"></div>
-    <canvas id="reactor" width="368" height="368"></canvas>
+    <canvas id="reactor" width="392" height="392"></canvas>
   </div>
   <div class="status-pill">
     <span class="wordmark">DOOM</span>
     <span class="status-label" id="statusLabel">STANDBY</span>
-    <button class="mute-btn" id="btnMute" title="Mute / unmute mic">MIC</button>
+    <div>
+      <button class="pill-btn" id="btnMute" title="Mute / unmute mic">MIC</button>
+      <button class="pill-btn" id="btnSettings" title="Settings">SET</button>
+    </div>
   </div>
 </div>
 
@@ -168,11 +218,19 @@
   const statusLabel = document.getElementById("statusLabel");
   const messageRow = document.getElementById("messageRow");
   const btnMute = document.getElementById("btnMute");
+  const btnSettings = document.getElementById("btnSettings");
+  const chipWake = document.getElementById("chipWake");
+  const chipSfx = document.getElementById("chipSfx");
+  const chipMotion = document.getElementById("chipMotion");
+  const cmdInput = document.getElementById("cmdInput");
+  const cmdSend = document.getElementById("cmdSend");
   const canvas = document.getElementById("reactor");
 
   let state = "idle";
   let paused = false;
   let reducedMotion = false;
+  let sfxEnabled = true;
+  let wakeEnabled = true;
   let maxFps = 60;
   let audioLevel = 0;
   let smoothLevel = 0;
@@ -195,14 +253,37 @@
 
   let palette = {
     emerald: [0.098, 0.702, 0.420],
+    crystal: [0.494, 1.0, 0.757],
     glow: [0.239, 1.0, 0.604],
     titanium: [0.310, 0.365, 0.341],
     gunmetal: [0.118, 0.165, 0.145],
+    copper: [0.604, 0.420, 0.255],
+    bronze: [0.353, 0.239, 0.141],
     steel: [0.604, 0.659, 0.639],
     gold: [0.788, 0.635, 0.153],
     amber: [0.851, 0.557, 0.169],
     danger: [0.839, 0.271, 0.271],
   };
+
+  // --- Subtle original Web Audio API UI tones (zero external files) ---
+  let audioCtx = null;
+  function playTone(freq, dur, gainVal = 0.035, type = "sine") {
+    if (!sfxEnabled) return;
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      g.gain.setValueAtTime(0.0001, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(gainVal, audioCtx.currentTime + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + dur);
+      osc.connect(g);
+      g.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + dur + 0.02);
+    } catch (_) {}
+  }
 
   function hexToRgb(hex) {
     const h = (hex || "").replace("#", "");
@@ -213,22 +294,25 @@
   function setState(next) {
     const prev = state;
     state = labels[next] ? next : "idle";
-    stage.className = "stage state-" + state;
+    stage.classList.remove("state-idle","state-wake","state-listening","state-thinking","state-speaking","state-success","state-error","state-sleep","state-confirm");
+    stage.classList.add("state-" + state);
     const isActive = (state === "wake" || state === "listening" || state === "thinking" || state === "speaking" || state === "confirm");
     reactorBox.classList.toggle("active", isActive);
     statusLabel.textContent = labels[state] || state.toUpperCase();
     if (state === "wake" && prev !== "wake") {
       wakeBoost = 1.0;
-      ripple.classList.remove("pulse");
-      void ripple.offsetWidth;
-      ripple.classList.add("pulse");
+      ripple.classList.remove("pulse"); void ripple.offsetWidth; ripple.classList.add("pulse");
+      playTone(440, 0.16, 0.03, "sine");
+      setTimeout(() => playTone(660, 0.22, 0.028, "triangle"), 75);
     }
-    if (state === "success") {
-      wakeBoost = 0.8;
-      ripple.classList.remove("pulse");
-      void ripple.offsetWidth;
-      ripple.classList.add("pulse");
-      setTimeout(() => { if (state === "success") setState("idle"); }, 900);
+    if (state === "success" && prev !== "success") {
+      wakeBoost = 0.75;
+      ripple.classList.remove("pulse"); void ripple.offsetWidth; ripple.classList.add("pulse");
+      playTone(587, 0.14, 0.024, "sine");
+      setTimeout(() => { if (state === "success") setState("idle"); }, 850);
+    }
+    if (state === "error" && prev !== "error") {
+      playTone(210, 0.18, 0.028, "triangle");
     }
     if (state === "idle" || state === "sleep") {
       stage.classList.remove("show-msg");
@@ -251,6 +335,7 @@
     mouseY = ((e.clientY - r.top) / r.height - 0.5) * 2;
   });
   reactorBox.addEventListener("click", () => {
+    if (muted) { setMessage("Mic is muted. Unmute to talk."); return; }
     try { window.pywebview && window.pywebview.api && window.pywebview.api.toggle_listen(); } catch (_) {}
   });
   btnMute.addEventListener("click", (e) => {
@@ -260,6 +345,37 @@
     btnMute.textContent = muted ? "MUTE" : "MIC";
     try { window.pywebview && window.pywebview.api && window.pywebview.api.toggle_mute(); } catch (_) {}
   });
+  btnSettings.addEventListener("click", (e) => {
+    e.stopPropagation();
+    stage.classList.toggle("show-settings");
+  });
+  chipWake.addEventListener("click", () => {
+    wakeEnabled = !wakeEnabled;
+    chipWake.classList.toggle("on", wakeEnabled);
+    chipWake.textContent = wakeEnabled ? "WAKE: ON" : "WAKE: OFF";
+    try { window.pywebview && window.pywebview.api && window.pywebview.api.set_wake_enabled(wakeEnabled); } catch (_) {}
+  });
+  chipSfx.addEventListener("click", () => {
+    sfxEnabled = !sfxEnabled;
+    chipSfx.classList.toggle("on", sfxEnabled);
+    chipSfx.textContent = sfxEnabled ? "SFX: ON" : "SFX: OFF";
+  });
+  chipMotion.addEventListener("click", () => {
+    reducedMotion = !reducedMotion;
+    chipMotion.classList.toggle("on", reducedMotion);
+    chipMotion.textContent = reducedMotion ? "MOTION: LOW" : "MOTION: FULL";
+    document.body.classList.toggle("reduced-motion", reducedMotion);
+  });
+  function submitCmd() {
+    const val = (cmdInput.value || "").trim();
+    if (!val) return;
+    cmdInput.value = "";
+    stage.classList.remove("show-settings");
+    setMessage(val);
+    try { window.pywebview && window.pywebview.api && window.pywebview.api.submit_text(val); } catch (_) {}
+  }
+  cmdSend.addEventListener("click", submitCmd);
+  cmdInput.addEventListener("keydown", (e) => { if (e.key === "Enter") submitCmd(); });
   document.getElementById("btnConfirm").addEventListener("click", () => {
     try { window.pywebview && window.pywebview.api && window.pywebview.api.resolve_confirm(true); } catch (_) {}
   });
@@ -278,6 +394,8 @@
     }
     if (fps) maxFps = Math.max(10, Math.min(60, fps));
     reducedMotion = !!reduced;
+    chipMotion.classList.toggle("on", reducedMotion);
+    chipMotion.textContent = reducedMotion ? "MOTION: LOW" : "MOTION: FULL";
     document.body.classList.toggle("reduced-motion", reducedMotion);
     if (stateLabels) labels = Object.assign({}, labels, stateLabels);
   };
@@ -297,13 +415,9 @@
     }
   };
 
-  // --- Pure WebGL 3D Emerald Arc Reactor Engine (zero external deps, 100% offline) ---
+  // --- Real WebGL 3D MK1 Emerald Arc Reactor Engine (zero external deps, 100% offline) ---
   const gl = canvas.getContext("webgl", { alpha: true, antialias: true, premultipliedAlpha: false });
-  if (!gl) {
-    // Graceful minimal fallback if WebGL is unavailable
-    statusLabel.textContent = "NO WEBGL";
-    return;
-  }
+  if (!gl) { statusLabel.textContent = "NO WEBGL"; return; }
 
   const VS = `
     attribute vec3 aPos;
@@ -312,7 +426,9 @@
     uniform mat4 uModel;
     varying vec3 vNorm;
     varying vec3 vWorld;
+    varying vec3 vLocal;
     void main() {
+      vLocal = aPos;
       vec4 wp = uModel * vec4(aPos, 1.0);
       vWorld = wp.xyz;
       vNorm = normalize(mat3(uModel) * aNorm);
@@ -323,30 +439,35 @@
     precision mediump float;
     varying vec3 vNorm;
     varying vec3 vWorld;
+    varying vec3 vLocal;
     uniform vec3 uBaseColor;
     uniform vec3 uAccent;
     uniform float uEmissive;
     uniform float uMetal;
     uniform float uAlpha;
     uniform float uLightPower;
+    uniform float uFacet;
     void main() {
       vec3 N = normalize(vNorm);
-      vec3 V = normalize(vec3(0.0, 0.0, 3.6) - vWorld);
-      vec3 Lkey = normalize(vec3(0.55, 0.85, 1.2));
+      vec3 V = normalize(vec3(0.0, 0.0, 3.8) - vWorld);
+      vec3 Lkey = normalize(vec3(0.55, 0.85, 1.3));
       float diff = max(dot(N, Lkey), 0.0);
       vec3 H = normalize(Lkey + V);
-      float spec = pow(max(dot(N, H), 0.0), mix(18.0, 56.0, uMetal));
-      // Soft emerald point light radiating from the triangular centre core
-      vec3 toCore = normalize(-vWorld + vec3(0.0, 0.0, 0.06));
-      float coreDist = length(vWorld.xy);
-      float coreAtt = exp(-coreDist * 1.45) * uLightPower;
-      float coreDiff = max(dot(N, toCore), 0.25) * coreAtt;
-      float rim = pow(1.0 - max(dot(N, V), 0.0), 2.8);
-      // Ambient occlusion hint in deeper radii
-      float ao = clamp(0.55 + 0.45 * length(vWorld.xy), 0.5, 1.0);
-      vec3 col = uBaseColor * (0.28 + 0.72 * diff) * ao
-               + vec3(0.86, 0.94, 0.90) * spec * (0.22 + 0.55 * uMetal)
-               + uAccent * (coreDiff * 0.65 + rim * 0.28 * uLightPower + uEmissive);
+      float spec = pow(max(dot(N, H), 0.0), mix(16.0, 64.0, uMetal));
+      // Brushed metal micro-grain modulation
+      float brush = 0.94 + 0.06 * sin(atan(vLocal.y, vLocal.x) * 42.0 + length(vLocal.xy) * 28.0);
+      // Soft emerald bounce light radiating from the triangular centre core
+      vec3 toCore = normalize(-vWorld + vec3(0.0, 0.0, 0.08));
+      float r = length(vWorld.xy);
+      float coreAtt = exp(-r * 1.25) * uLightPower;
+      float coreDiff = max(dot(N, toCore), 0.28) * coreAtt;
+      float rim = pow(1.0 - max(dot(N, V), 0.0), 2.5);
+      // Crystalline facet sparkle on emerald dome
+      float sparkle = uFacet * pow(max(dot(reflect(-Lkey, N), V), 0.0), 18.0) * 0.9;
+      float ao = clamp(0.48 + 0.52 * r, 0.45, 1.0);
+      vec3 col = uBaseColor * brush * (0.26 + 0.74 * diff) * ao
+               + vec3(0.88, 0.96, 0.92) * (spec * (0.24 + 0.60 * uMetal) + sparkle)
+               + uAccent * (coreDiff * 0.72 + rim * 0.30 * uLightPower + uEmissive);
       gl_FragColor = vec4(col, uAlpha);
     }`;
 
@@ -362,11 +483,11 @@
     void main() {
       float ang = aPhase + uTime * uSpeed;
       float r = length(aPos.xy);
-      vec3 p = vec3(cos(ang) * r, sin(ang) * r, aPos.z + sin(ang * 2.0) * 0.04);
+      vec3 p = vec3(cos(ang) * r, sin(ang) * r, aPos.z + sin(ang * 2.0) * 0.045);
       vec4 wp = uModel * vec4(p, 1.0);
       gl_Position = uProj * wp;
       gl_PointSize = uSize;
-      vAlpha = 0.35 + 0.65 * (0.5 + 0.5 * sin(ang * 3.0 + uTime));
+      vAlpha = 0.32 + 0.68 * (0.5 + 0.5 * sin(ang * 3.0 + uTime));
     }`;
 
   const PFS = `
@@ -377,16 +498,11 @@
     void main() {
       float d = length(gl_PointCoord - vec2(0.5));
       if (d > 0.5) discard;
-      float soft = smoothstep(0.5, 0.05, d);
+      float soft = smoothstep(0.5, 0.04, d);
       gl_FragColor = vec4(uColor, soft * vAlpha * uPower);
     }`;
 
-  function compile(type, src) {
-    const s = gl.createShader(type);
-    gl.shaderSource(s, src);
-    gl.compileShader(s);
-    return s;
-  }
+  function compile(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; }
   function program(vs, fs) {
     const p = gl.createProgram();
     gl.attachShader(p, compile(gl.VERTEX_SHADER, vs));
@@ -394,20 +510,18 @@
     gl.linkProgram(p);
     return p;
   }
-
   const prog = program(VS, FS);
   const pprog = program(PVS, PFS);
 
-  // Simple 4x4 matrix helpers
   function matPerspective(fov, aspect, near, far) {
     const f = 1 / Math.tan(fov / 2), nf = 1 / (near - far);
     return new Float32Array([f/aspect,0,0,0, 0,f,0,0, 0,0,(far+near)*nf,-1, 0,0,(2*far*near)*nf,0]);
   }
   function matMul(a, b) {
-    const out = new Float32Array(16);
+    const o = new Float32Array(16);
     for (let i=0;i<4;i++) for (let j=0;j<4;j++)
-      out[j*4+i] = a[i]*b[j*4] + a[4+i]*b[j*4+1] + a[8+i]*b[j*4+2] + a[12+i]*b[j*4+3];
-    return out;
+      o[j*4+i] = a[i]*b[j*4] + a[4+i]*b[j*4+1] + a[8+i]*b[j*4+2] + a[12+i]*b[j*4+3];
+    return o;
   }
   function matTrans(x, y, z) { return new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, x,y,z,1]); }
   function matRotX(a) { const c=Math.cos(a),s=Math.sin(a); return new Float32Array([1,0,0,0, 0,c,s,0, 0,-s,c,0, 0,0,0,1]); }
@@ -416,58 +530,109 @@
   function matScale(s) { return new Float32Array([s,0,0,0, 0,s,0,0, 0,0,s,0, 0,0,0,1]); }
 
   function uploadMesh(pos, norm, idx) {
-    const vbo = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(pos), gl.STATIC_DRAW);
-    const nbo = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, nbo);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(norm), gl.STATIC_DRAW);
-    const ibo = gl.createBuffer();
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
-    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx), gl.STATIC_DRAW);
+    const vbo = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vbo); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(pos), gl.STATIC_DRAW);
+    const nbo = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, nbo); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(norm), gl.STATIC_DRAW);
+    const ibo = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx), gl.STATIC_DRAW);
     return { vbo, nbo, ibo, count: idx.length };
   }
 
-  function makeTorus(R, r, segU, segV) {
+  function mergeMeshes(list) {
     const pos = [], norm = [], idx = [];
+    let offset = 0;
+    for (const m of list) {
+      for (const v of m.pos) pos.push(v);
+      for (const n of m.norm) norm.push(n);
+      for (const i of m.idx) idx.push(i + offset);
+      offset += m.pos.length / 3;
+    }
+    return uploadMesh(pos, norm, idx);
+  }
+
+  function rawTorus(R, r, segU, segV, tx = 0, ty = 0, tz = 0, rotZ = 0, rotY = 0) {
+    const pos = [], norm = [], idx = [];
+    const cz = Math.cos(rotZ), sz = Math.sin(rotZ);
+    const cy = Math.cos(rotY), sy = Math.sin(rotY);
     for (let u=0; u<=segU; u++) {
       const th = (u / segU) * Math.PI * 2;
       const cu = Math.cos(th), su = Math.sin(th);
       for (let v=0; v<=segV; v++) {
         const ph = (v / segV) * Math.PI * 2;
         const cv = Math.cos(ph), sv = Math.sin(ph);
-        pos.push((R + r*cv)*cu, (R + r*cv)*su, r*sv);
-        norm.push(cv*cu, cv*su, sv);
+        let px = (R + r*cv)*cu, py = (R + r*cv)*su, pz = r*sv;
+        let nx = cv*cu, ny = cv*su, nz = sv;
+        // Rotate Y (turns torus edge-on like a coil wrap)
+        const px2 = px*cy + pz*sy, pz2 = -px*sy + pz*cy;
+        const nx2 = nx*cy + nz*sy, nz2 = -nx*sy + nz*cy;
+        // Rotate Z around reactor center
+        pos.push(px2*cz - py*sz + tx, px2*sz + py*cz + ty, pz2 + tz);
+        norm.push(nx2*cz - ny*sz, nx2*sz + ny*cz, nz2);
       }
     }
     for (let u=0; u<segU; u++) for (let v=0; v<segV; v++) {
       const a = u*(segV+1)+v, b = a+segV+1;
       idx.push(a, b, a+1, b, b+1, a+1);
     }
-    return uploadMesh(pos, norm, idx);
+    return { pos, norm, idx };
   }
 
-  function makeRingTabs(radius, width, thickness, count) {
-    const pos = [], norm = [], idx = [];
+  function makeTorus(R, r, segU, segV) {
+    const m = rawTorus(R, r, segU, segV);
+    return uploadMesh(m.pos, m.norm, m.idx);
+  }
+
+  // MK1 Reference: 6 wrapped copper/bronze induction coils around the plasma ring
+  function makeCoilBank(ringR, coilCount, wraps) {
+    const parts = [];
+    for (let c=0; c<coilCount; c++) {
+      const ang = (c / coilCount) * Math.PI * 2 + Math.PI / 6;
+      const cx = Math.cos(ang) * ringR;
+      const cy = Math.sin(ang) * ringR;
+      for (let w=0; w<wraps; w++) {
+        const offset = ((w / (wraps - 1)) - 0.5) * 0.24;
+        const tx = cx - Math.sin(ang) * offset;
+        const ty = cy + Math.cos(ang) * offset;
+        parts.push(rawTorus(0.088, 0.014, 18, 8, tx, ty, 0.04, ang, Math.PI / 2));
+      }
+    }
+    return mergeMeshes(parts);
+  }
+
+  // MK1 Reference: 6 recessed hex/Allen bolts on the brushed titanium bezel
+  function makeHexBolts(ringR, count) {
+    const parts = [];
     for (let i=0; i<count; i++) {
       const ang = (i / count) * Math.PI * 2;
-      const c = Math.cos(ang), s = Math.sin(ang);
-      const hw = width * 0.5, ht = thickness * 0.5;
-      const rx = c * radius, ry = s * radius;
-      const tx = -s * hw, ty = c * hw;
-      const base = pos.length / 3;
-      const verts = [
-        [rx - tx - c*ht, ry - ty - s*ht, ht],
-        [rx + tx - c*ht, ry + ty - s*ht, ht],
-        [rx + tx + c*ht, ry + ty + s*ht, ht],
-        [rx - tx + c*ht, ry - ty + s*ht, ht],
-      ];
-      for (const v of verts) { pos.push(v[0], v[1], v[2]); norm.push(0, 0, 1); }
-      idx.push(base, base+1, base+2, base, base+2, base+3);
-      // Slight angled back plate for depth
-      const b2 = pos.length / 3;
-      for (const v of verts) { pos.push(v[0], v[1], -ht); norm.push(0, 0, -1); }
-      idx.push(b2, b2+2, b2+1, b2, b2+3, b2+2);
+      const bx = Math.cos(ang) * ringR;
+      const by = Math.sin(ang) * ringR;
+      parts.push(rawTorus(0.044, 0.018, 6, 8, bx, by, 0.095, ang, 0));
+    }
+    return mergeMeshes(parts);
+  }
+
+  // MK1 Reference: faceted crystalline emerald dome inside the inner collar
+  function makeCrystalDome(radius) {
+    const pos = [0, 0, 0.14], norm = [0, 0, 1], idx = [];
+    const rings = [
+      { r: radius * 0.52, z: 0.09, n: 6 },
+      { r: radius * 0.96, z: 0.01, n: 12 },
+    ];
+    let ringStarts = [];
+    for (const rg of rings) {
+      ringStarts.push(pos.length / 3);
+      for (let i=0; i<rg.n; i++) {
+        const a = (i / rg.n) * Math.PI * 2 + (rg.n === 6 ? Math.PI/6 : 0);
+        const x = Math.cos(a) * rg.r, y = Math.sin(a) * rg.r;
+        pos.push(x, y, rg.z);
+        const nl = Math.hypot(x, y, 0.65);
+        norm.push(x/nl, y/nl, 0.65/nl);
+      }
+    }
+    const r0 = ringStarts[0], r1 = ringStarts[1];
+    for (let i=0; i<6; i++) idx.push(0, r0 + i, r0 + ((i+1)%6));
+    for (let i=0; i<6; i++) {
+      const a0 = r0 + i, a1 = r0 + ((i+1)%6);
+      const b0 = r1 + (i*2), b1 = r1 + ((i*2+1)%12), b2 = r1 + ((i*2+2)%12);
+      idx.push(a0, b0, b1, a0, b1, a1, a1, b1, b2);
     }
     return uploadMesh(pos, norm, idx);
   }
@@ -475,7 +640,8 @@
   function makeTriangleFrame(radius, thickness, depth) {
     const pos = [], norm = [], idx = [];
     const pts = [0, 1, 2].map(i => {
-      const a = -Math.PI / 2 + (i * Math.PI * 2) / 3;
+      // Inverted triangle matching MK1 reference orientation
+      const a = Math.PI / 2 + (i * Math.PI * 2) / 3;
       return [Math.cos(a) * radius, Math.sin(a) * radius];
     });
     for (let i=0; i<3; i++) {
@@ -485,7 +651,6 @@
       const nx = dy/len, ny = -dx/len;
       const t = thickness;
       const base = pos.length / 3;
-      // Front face of chamfered bar
       const verts = [
         [p0[0]-nx*t, p0[1]-ny*t, depth],
         [p1[0]-nx*t, p1[1]-ny*t, depth],
@@ -494,7 +659,6 @@
       ];
       for (const v of verts) { pos.push(v[0], v[1], v[2]); norm.push(nx*0.18, ny*0.18, 0.98); }
       idx.push(base, base+1, base+2, base, base+2, base+3);
-      // Outer bevel wall
       const b2 = pos.length / 3;
       const wall = [
         [p0[0]+nx*t, p0[1]+ny*t, depth],
@@ -511,45 +675,42 @@
   function makeTriangleCore(radius, zFront) {
     const pos = [0, 0, zFront + 0.08], norm = [0, 0, 1], idx = [];
     for (let i=0; i<3; i++) {
-      const a = -Math.PI / 2 + (i * Math.PI * 2) / 3;
+      const a = Math.PI / 2 + (i * Math.PI * 2) / 3;
       pos.push(Math.cos(a) * radius, Math.sin(a) * radius, zFront);
-      norm.push(Math.cos(a) * 0.25, Math.sin(a) * 0.25, 0.97);
+      norm.push(Math.cos(a) * 0.28, Math.sin(a) * 0.28, 0.96);
     }
     idx.push(0, 1, 2, 0, 2, 3, 0, 3, 1);
     return uploadMesh(pos, norm, idx);
   }
 
-  // Real 3D meshes
-  const outerRing = makeTorus(0.96, 0.085, 64, 18);
-  const outerTabs = makeRingTabs(0.96, 0.09, 0.06, 12);
-  const midRing = makeTorus(0.75, 0.048, 56, 16);
-  const midTabs = makeRingTabs(0.75, 0.07, 0.045, 9);
-  const innerRing = makeTorus(0.54, 0.032, 48, 14);
-  const triFrame = makeTriangleFrame(0.41, 0.042, 0.055);
-  const triCore = makeTriangleCore(0.35, 0.03);
-  const glassRing = makeTorus(0.62, 0.022, 48, 12);
+  // Real 3D MK1 Emerald Arc Reactor meshes
+  const outerBezel = makeTorus(0.97, 0.115, 72, 20);
+  const outerBolts = makeHexBolts(0.97, 6);
+  const plasmaOuter = makeTorus(0.84, 0.022, 64, 12);
+  const plasmaInner = makeTorus(0.76, 0.026, 64, 12);
+  const copperCoils = makeCoilBank(0.79, 6, 8);
+  const innerCollar = makeTorus(0.58, 0.068, 64, 16);
+  const crystalDome = makeCrystalDome(0.53);
+  const triFrameOuter = makeTriangleFrame(0.36, 0.036, 0.05);
+  const triFrameInner = makeTriangleFrame(0.24, 0.024, 0.045);
+  const triCore = makeTriangleCore(0.19, 0.11);
 
-  // Orbiting micro particles (capped on weaker hardware / reduced motion)
+  // Orbiting micro particles (capped on reduced motion)
   const pCount = 32;
   const pPos = new Float32Array(pCount * 3);
   const pPhase = new Float32Array(pCount);
   for (let i=0; i<pCount; i++) {
-    const r = 0.28 + (i % 7) * 0.09;
-    pPos[i*3] = r;
+    pPos[i*3] = 0.22 + (i % 7) * 0.095;
     pPos[i*3+1] = 0;
-    pPos[i*3+2] = ((i % 5) - 2) * 0.05;
+    pPos[i*3+2] = 0.06 + ((i % 4) - 1.5) * 0.04;
     pPhase[i] = (i / pCount) * Math.PI * 2;
   }
-  const pPosBuf = gl.createBuffer();
-  gl.bindBuffer(gl.ARRAY_BUFFER, pPosBuf);
-  gl.bufferData(gl.ARRAY_BUFFER, pPos, gl.STATIC_DRAW);
-  const pPhaseBuf = gl.createBuffer();
-  gl.bindBuffer(gl.ARRAY_BUFFER, pPhaseBuf);
-  gl.bufferData(gl.ARRAY_BUFFER, pPhase, gl.STATIC_DRAW);
+  const pPosBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, pPosBuf); gl.bufferData(gl.ARRAY_BUFFER, pPos, gl.STATIC_DRAW);
+  const pPhaseBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, pPhaseBuf); gl.bufferData(gl.ARRAY_BUFFER, pPhase, gl.STATIC_DRAW);
 
   const proj = matPerspective(Math.PI / 4.2, 1.0, 0.1, 20.0);
 
-  function drawMesh(mesh, model, baseColor, accent, emissive, metal, alpha, lightPower) {
+  function drawMesh(mesh, model, baseColor, accent, emissive, metal, alpha, lightPower, facet = 0.0) {
     gl.useProgram(prog);
     gl.uniformMatrix4fv(gl.getUniformLocation(prog, "uProj"), false, proj);
     gl.uniformMatrix4fv(gl.getUniformLocation(prog, "uModel"), false, model);
@@ -559,6 +720,7 @@
     gl.uniform1f(gl.getUniformLocation(prog, "uMetal"), metal);
     gl.uniform1f(gl.getUniformLocation(prog, "uAlpha"), alpha);
     gl.uniform1f(gl.getUniformLocation(prog, "uLightPower"), lightPower);
+    gl.uniform1f(gl.getUniformLocation(prog, "uFacet"), facet);
 
     const aPos = gl.getAttribLocation(prog, "aPos");
     const aNorm = gl.getAttribLocation(prog, "aNorm");
@@ -572,87 +734,77 @@
     gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
   }
 
-  let rotOuter = 0, rotMid = 0, rotInner = 0;
-  let lastFrame = 0;
-  let simTime = 0;
+  let rotCoils = 0, rotCollar = 0, rotCore = 0;
+  let lastFrame = 0, simTime = 0;
 
   function render(now) {
     requestAnimationFrame(render);
     if (paused) return;
     const isLowPower = (state === "idle" || state === "sleep");
     const targetFps = reducedMotion ? 12 : (isLowPower ? Math.min(24, maxFps) : maxFps);
-    const minInterval = 1000 / targetFps;
-    if (now - lastFrame < minInterval) return;
+    if (now - lastFrame < 1000 / targetFps) return;
     const dt = Math.min(0.08, (now - (lastFrame || now)) / 1000);
     lastFrame = now;
     simTime += dt;
 
-    // Smoothly interpolate mic/TTS level, hover, and wake pulse
-    smoothLevel += (audioLevel - smoothLevel) * 0.22;
+    smoothLevel += (audioLevel - smoothLevel) * 0.24;
     hover += (targetHover - hover) * 0.14;
     wakeBoost = Math.max(0, wakeBoost - dt * 1.1);
-    audioLevel *= 0.94;
+    audioLevel *= 0.93;
 
-    // State-driven energy & speed
     let accent = palette.emerald;
-    let lightPower = 0.55 + Math.sin(simTime * 1.6) * 0.08;
-    let coreGlow = 0.35 + Math.sin(simTime * 1.8) * 0.07;
-    let spOuter = 0.08, spMid = -0.14, spInner = 0.22;
-    let pSpeed = 0.35, pPower = 0.28;
-    let tiltExtra = 0;
+    let crystal = palette.crystal;
+    let lightPower = 0.65 + Math.sin(simTime * 1.6) * 0.08;
+    let coreGlow = 0.48 + Math.sin(simTime * 1.8) * 0.08;
+    let plasmaGlow = 0.62 + Math.sin(simTime * 2.1) * 0.08;
+    let spCoils = 0.06, spCollar = -0.10, spCore = 0.0;
+    let pSpeed = 0.35, pPower = 0.32, tiltExtra = 0;
 
     if (state === "sleep") {
-      lightPower = 0.12; coreGlow = 0.08; spOuter = 0.02; spMid = -0.03; spInner = 0.04; pPower = 0.06;
+      lightPower = 0.14; coreGlow = 0.10; plasmaGlow = 0.12; spCoils = 0.015; spCollar = -0.02; pPower = 0.06;
     } else if (state === "wake") {
       accent = palette.glow;
-      lightPower = 1.15 + wakeBoost * 0.45;
-      coreGlow = 0.85 + wakeBoost * 0.4;
-      spOuter = 0.45 + wakeBoost * 0.6; spMid = -0.85; spInner = 1.1; pSpeed = 1.2; pPower = 0.65;
+      lightPower = 1.25 + wakeBoost * 0.45; coreGlow = 1.0 + wakeBoost * 0.35; plasmaGlow = 1.15;
+      spCoils = 0.36 + wakeBoost * 0.4; spCollar = -0.68; spCore = 0.25; pSpeed = 1.1; pPower = 0.72;
     } else if (state === "listening") {
       accent = palette.glow;
-      lightPower = 0.85 + smoothLevel * 1.05;
-      coreGlow = 0.55 + smoothLevel * 0.85;
-      spOuter = 0.18 + smoothLevel * 0.3; spMid = -0.32 - smoothLevel * 0.4; spInner = 0.45 + smoothLevel * 0.6;
-      pSpeed = 0.75 + smoothLevel * 0.8; pPower = 0.45 + smoothLevel * 0.45;
+      lightPower = 0.90 + smoothLevel * 1.15; coreGlow = 0.72 + smoothLevel * 0.95; plasmaGlow = 0.85 + smoothLevel * 0.9;
+      spCoils = 0.14 + smoothLevel * 0.28; spCollar = -0.28 - smoothLevel * 0.4; pSpeed = 0.7 + smoothLevel * 0.8; pPower = 0.5 + smoothLevel * 0.4;
     } else if (state === "thinking") {
       accent = palette.glow;
-      lightPower = 0.95 + Math.sin(simTime * 4.5) * 0.18;
-      coreGlow = 0.72 + Math.sin(simTime * 5.0) * 0.15;
-      spOuter = 0.32; spMid = -0.95; spInner = 1.45; pSpeed = 1.65; pPower = 0.72;
-      tiltExtra = 0.16;
+      lightPower = 1.0 + Math.sin(simTime * 4.5) * 0.18; coreGlow = 0.82 + Math.sin(simTime * 5.0) * 0.16; plasmaGlow = 1.0;
+      spCoils = 0.28; spCollar = -0.88; spCore = 0.55; pSpeed = 1.65; pPower = 0.78; tiltExtra = 0.14;
     } else if (state === "speaking") {
       accent = palette.emerald;
-      lightPower = 0.90 + smoothLevel * 1.1;
-      coreGlow = 0.62 + smoothLevel * 0.9;
-      spOuter = 0.16; spMid = -0.45 - smoothLevel * 0.45; spInner = 0.58 + smoothLevel * 0.5;
-      pSpeed = 0.9; pPower = 0.55 + smoothLevel * 0.35;
+      lightPower = 0.92 + smoothLevel * 1.2; coreGlow = 0.75 + smoothLevel * 1.0; plasmaGlow = 0.88 + smoothLevel * 0.95;
+      spCoils = 0.12; spCollar = -0.42 - smoothLevel * 0.4; pSpeed = 0.85; pPower = 0.58 + smoothLevel * 0.35;
     } else if (state === "success") {
-      accent = palette.glow;
-      lightPower = 1.35; coreGlow = 1.05; pPower = 0.8;
+      accent = palette.glow; lightPower = 1.4; coreGlow = 1.15; plasmaGlow = 1.3; pPower = 0.85;
     } else if (state === "confirm") {
-      accent = palette.gold;
-      lightPower = 0.95 + Math.sin(simTime * 3.0) * 0.16;
-      coreGlow = 0.70; spOuter = 0.12; spMid = -0.22; spInner = 0.28; pPower = 0.4;
+      accent = palette.gold; crystal = palette.gold;
+      lightPower = 1.0 + Math.sin(simTime * 3.0) * 0.16; coreGlow = 0.82; plasmaGlow = 0.9;
+      spCoils = 0.09; spCollar = -0.18; pPower = 0.42;
     } else if (state === "error") {
-      accent = palette.danger;
-      lightPower = 0.85; coreGlow = 0.62; spOuter = 0.04; spMid = -0.05; spInner = 0.05; pPower = 0.2;
+      accent = palette.danger; crystal = palette.amber;
+      lightPower = 0.85; coreGlow = 0.68; plasmaGlow = 0.6;
+      spCoils = 0.02; spCollar = -0.03; pPower = 0.22;
     }
 
-    lightPower += hover * 0.25;
+    lightPower += hover * 0.22;
     coreGlow += hover * 0.12;
 
     if (!reducedMotion) {
-      rotOuter += spOuter * dt;
-      rotMid += spMid * dt;
-      rotInner += spInner * dt;
+      rotCoils += spCoils * dt;
+      rotCollar += spCollar * dt;
+      rotCore += spCore * dt;
     }
 
-    const bob = reducedMotion ? 0 : Math.sin(simTime * 1.4) * 0.032;
-    const baseTiltX = (reducedMotion ? 0 : 0.18 + Math.sin(simTime * 0.8) * 0.05 + mouseY * 0.22 + tiltExtra);
-    const baseTiltY = (reducedMotion ? 0 : Math.cos(simTime * 0.65) * 0.08 + mouseX * 0.24);
-    const pulseScale = 1.0 + (state === "listening" || state === "speaking" ? smoothLevel * 0.055 : 0.0) + wakeBoost * 0.04;
+    const bob = reducedMotion ? 0 : Math.sin(simTime * 1.35) * 0.028;
+    const tiltX = reducedMotion ? 0 : 0.16 + Math.sin(simTime * 0.75) * 0.04 + mouseY * 0.20 + tiltExtra;
+    const tiltY = reducedMotion ? 0 : Math.cos(simTime * 0.6) * 0.07 + mouseX * 0.22;
+    const pulse = 1.0 + (state === "listening" || state === "speaking" ? smoothLevel * 0.055 : 0.0) + wakeBoost * 0.035;
 
-    const base = matMul(matTrans(0, bob, -3.15), matMul(matRotX(baseTiltX), matMul(matRotY(baseTiltY), matScale(pulseScale))));
+    const base = matMul(matTrans(0, bob, -3.28), matMul(matRotX(tiltX), matMul(matRotY(tiltY), matScale(pulse))));
 
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.clearColor(0, 0, 0, 0);
@@ -661,36 +813,38 @@
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
 
-    // 1. Outer brushed titanium housing & radial stator notches
-    const mOuter = matMul(base, matRotZ(rotOuter));
-    drawMesh(outerRing, mOuter, palette.titanium, accent, 0.02, 0.88, 1.0, lightPower);
-    drawMesh(outerTabs, mOuter, palette.steel, accent, 0.03, 0.92, 0.95, lightPower);
+    // 1. Brushed dark titanium bezel + 6 hex bolts
+    drawMesh(outerBezel, base, palette.titanium, accent, 0.02, 0.88, 1.0, lightPower);
+    drawMesh(outerBolts, base, palette.steel, accent, 0.02, 0.94, 1.0, lightPower);
 
-    // 2. Counter-rotating dark gunmetal rotor ring
-    const mMid = matMul(base, matRotZ(rotMid));
-    drawMesh(midRing, mMid, palette.gunmetal, accent, 0.04, 0.82, 1.0, lightPower);
-    drawMesh(midTabs, mMid, palette.titanium, accent, 0.05, 0.90, 0.96, lightPower);
+    // 2. Dual glowing emerald plasma conduit tubes
+    drawMesh(plasmaOuter, matMul(base, matTrans(0, 0, 0.02)), accent, accent, plasmaGlow * 0.92, 0.2, 0.96, lightPower * 1.25);
+    drawMesh(plasmaInner, matMul(base, matTrans(0, 0, 0.03)), accent, crystal, plasmaGlow * 1.05, 0.2, 0.96, lightPower * 1.35);
 
-    // 3. Inner metallic gimbal ring (adds subtle 3D depth during thinking)
-    const mInner = matMul(base, matMul(matRotX(tiltExtra * 0.7), matRotZ(rotInner)));
-    drawMesh(innerRing, mInner, palette.steel, accent, 0.06, 0.90, 1.0, lightPower * 1.1);
+    // 3. 6 copper/bronze electromagnetic induction coils (slow independent rotation)
+    drawMesh(copperCoils, matMul(base, matRotZ(rotCoils)), palette.copper, accent, 0.03, 0.92, 1.0, lightPower * 1.15);
 
-    // 4. Central beveled triangular Emerald Arc Reactor core
-    drawMesh(triFrame, base, palette.titanium, accent, 0.14, 0.92, 1.0, lightPower * 1.25);
-    drawMesh(triCore, base, accent, accent, coreGlow, 0.25, 0.96, lightPower * 1.4);
+    // 4. Stepped gunmetal inner collar ring
+    drawMesh(innerCollar, matMul(base, matMul(matRotX(tiltExtra * 0.55), matRotZ(rotCollar))), palette.gunmetal, accent, 0.04, 0.86, 1.0, lightPower * 1.1);
 
-    // 5. Transparent glass-like energy layer
-    drawMesh(glassRing, matMul(base, matTrans(0, 0, 0.09)), palette.steel, accent, 0.12, 0.95, 0.28, lightPower * 1.1);
+    // 5. Faceted crystalline emerald dome
+    drawMesh(crystalDome, base, accent, crystal, coreGlow * 0.52, 0.65, 0.72, lightPower * 1.35, 1.0);
 
-    // 6. Micro orbiting energy particles
+    // 6. Triple nested beveled triangular Arc Reactor core
+    const mCore = matMul(base, matRotZ(rotCore));
+    drawMesh(triFrameOuter, mCore, palette.titanium, accent, 0.24, 0.92, 1.0, lightPower * 1.35);
+    drawMesh(triFrameInner, matMul(mCore, matTrans(0, 0, 0.035)), accent, crystal, coreGlow * 0.92, 0.4, 1.0, lightPower * 1.45);
+    drawMesh(triCore, mCore, crystal, crystal, coreGlow * 1.2, 0.2, 0.98, lightPower * 1.6, 0.8);
+
+    // 7. Micro orbiting energy particles
     if (!reducedMotion || state !== "idle") {
       gl.useProgram(pprog);
       gl.uniformMatrix4fv(gl.getUniformLocation(pprog, "uProj"), false, proj);
       gl.uniformMatrix4fv(gl.getUniformLocation(pprog, "uModel"), false, base);
       gl.uniform1f(gl.getUniformLocation(pprog, "uTime"), simTime);
       gl.uniform1f(gl.getUniformLocation(pprog, "uSpeed"), pSpeed);
-      gl.uniform1f(gl.getUniformLocation(pprog, "uSize"), reducedMotion ? 2.5 : 4.2);
-      gl.uniform3fv(gl.getUniformLocation(pprog, "uColor"), accent);
+      gl.uniform1f(gl.getUniformLocation(pprog, "uSize"), reducedMotion ? 2.4 : 3.8);
+      gl.uniform3fv(gl.getUniformLocation(pprog, "uColor"), crystal);
       gl.uniform1f(gl.getUniformLocation(pprog, "uPower"), pPower);
 
       const pa = gl.getAttribLocation(pprog, "aPos");

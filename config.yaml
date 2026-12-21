@@ -143,14 +143,19 @@ mcp_servers: []  # Add MCP stdio servers here: {name, enabled, command, args, to
 
 wake_word:
   enabled: true
+  phrase: "Hey DOOM"
   model_name: "hey_jarvis"
   threshold: 0.5
+  cooldown_seconds: 2.0
+  acknowledge: true
+  acknowledge_text: "Yes? I'm listening."
 
 ui:
   enabled: true
   mode: "hud"  # "hud" (pywebview WebView2) or "island" (CustomTkinter fallback)
   auto_hide_fullscreen: true
   max_fps: 60
+  sound_effects: true
   reduced_motion: false
   pilot_cursor: false
   pill_width: 140

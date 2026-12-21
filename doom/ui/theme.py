@@ -7,9 +7,12 @@ VOID = "#070B09"
 PANEL = "#111A16"
 GUNMETAL = "#1E2A25"
 TITANIUM = "#4F5D57"
+COPPER = "#9A6B41"    # Induction coils (MK1 reference)
+BRONZE = "#5A3D24"    # Shaded coil wraps
 STEEL = "#9AA8A3"
 TEXT = "#E6EEEA"
 EMERALD = "#19B36B"
+CRYSTAL = "#7EFFC1"   # Inner faceted prism highlights
 GLOW = "#3DFF9A"      # Active states only
 GOLD = "#C9A227"      # Confirmation prompt
 AMBER = "#D98E2B"     # Subtle warning indicator
@@ -66,6 +69,9 @@ def to_css_vars() -> dict[str, str]:
         "--panel": PANEL,
         "--gunmetal": GUNMETAL,
         "--titanium": TITANIUM,
+        "--copper": COPPER,
+        "--bronze": BRONZE,
+        "--crystal": CRYSTAL,
         "--steel": STEEL,
         "--text": TEXT,
         "--emerald": EMERALD,

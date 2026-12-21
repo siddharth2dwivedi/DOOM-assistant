@@ -91,6 +91,7 @@ class HandsFreeVoiceBackend(VoiceBackend):
         self._hybrid = HybridVoiceBackend(config, brain, kill_switch, callbacks, latency_logger)
         self._listening = False
         self._speaking = False
+        self._muted = False
         self._cooldown_until = 0.0
         self._stop_listen = threading.Event()
         self._stop_speech = threading.Event()
@@ -102,13 +103,30 @@ class HandsFreeVoiceBackend(VoiceBackend):
     def is_speaking(self) -> bool:
         return self._speaking
 
+    @property
+    def is_muted(self) -> bool:
+        return self._muted
+
+    def set_muted(self, muted: bool) -> None:
+        """Complete microphone-off mode: stops listening and refuses new recordings."""
+        self._muted = bool(muted)
+        if self._muted:
+            self._stop_listen.set()
+            self._listening = False
+            self.callbacks.on_state("sleep")
+        else:
+            self.callbacks.on_state("idle")
+
     def should_ignore_mic_for_command(self, now: float | None = None) -> bool:
         """Half-duplex echo protection: ignore mic during speech and short cooldown."""
         t = time.monotonic() if now is None else now
         return self._speaking or t < self._cooldown_until
 
     def start_listening(self) -> None:
-        """Triggered by wake word or optional hotkey fallback."""
+        """Triggered by wake word, click, or optional hotkey fallback."""
+        if self._muted:
+            self.callbacks.on_state("sleep")
+            return
         if self._speaking:
             self.stop_speaking()
             return
@@ -251,4 +269,4 @@ class HandsFreeVoiceBackend(VoiceBackend):
             self._speaking = False
             self._cooldown_until = time.monotonic() + self.config.post_speech_cooldown_seconds
             self.latency_logger.log("handsfree_voice", stages, (time.perf_counter() - t_after_rec) * 1000.0)
-            self.callbacks.on_state("idle")
+            self.callbacks.on_state("success" if not self.kill_switch.is_triggered else "idle")
