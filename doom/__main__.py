@@ -21,6 +21,7 @@ from doom.memory import MemoryStore, register_memory_tools
 from doom.message_skill import register_message_skill
 from doom.plugins import load_enabled_plugins
 from doom.spotify_skill import register_spotify_skill
+from doom.task_memory import TaskMemoryStore, register_task_memory_tools
 from doom.tools import register_default_tools
 from doom.undo import UndoStack
 from doom.universal_tools import register_universal_tools
@@ -50,6 +51,8 @@ def build_runtime() -> tuple[DoomConfig, DoomBrain, ToolRegistry, KillSwitch, Co
     register_context_tools(registry)
     memory_store = MemoryStore()
     register_memory_tools(registry, memory_store)
+    task_memory = TaskMemoryStore()
+    register_task_memory_tools(registry, task_memory)
     register_message_skill(registry, config, gate, memory_store)
     register_browser_window_tools(registry, config, gate)
     browser_session = register_browser_tools(registry, config, gate)
@@ -68,6 +71,7 @@ def build_runtime() -> tuple[DoomConfig, DoomBrain, ToolRegistry, KillSwitch, Co
         memory_store=memory_store,
         conversation=conversation,
         apps_index=apps_index,
+        task_memory=task_memory,
     )
     kill_switch.register_callback(brain.close)
     return config, brain, registry, kill_switch, gate, latency_logger

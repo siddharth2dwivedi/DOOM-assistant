@@ -91,6 +91,14 @@ def match_fast_path(
         return "spotify_play", {"query": query, "kind": kind}
 
     low = cleaned.lower()
+    if low in {"what have you learned", "what have you learned?", "show recently learned tasks", "list learned tasks", "show learned workflows"}:
+        return "task_memory_list", {}
+    if low in {"forget all tasks", "clear all tasks"}:
+        return "task_memory_forget_all", {}
+    if low.startswith("forget task "):
+        return "task_memory_forget", {"query": cleaned[12:].strip()}
+    if low.startswith("pin workflow "):
+        return "task_memory_pin", {"query": cleaned[13:].strip(), "pinned": True}
     if low in {"what do you remember", "what do you remember?", "show memories", "list memories"}:
         return "memory_list", {}
     if low in {"forget everything", "clear memory", "clear all memories"}:

@@ -193,6 +193,11 @@ allowlist:
   - browser_click
   - browser_type
   - browser_read_page
+  # Part 3: Persistent task memory tools
+  - task_memory_list
+  - task_memory_forget
+  - task_memory_forget_all
+  - task_memory_pin
   # Part 2 context (on request only) & local SQLite memory
   - get_clipboard_text
   - get_selected_text
@@ -236,6 +241,10 @@ permissions:
   browser_navigate: REVERSIBLE
   browser_click: REVERSIBLE
   browser_type: REVERSIBLE
+  task_memory_list: READ
+  task_memory_forget: REVERSIBLE
+  task_memory_pin: REVERSIBLE
+  task_memory_forget_all: IRREVERSIBLE
   get_clipboard_text: READ
   get_selected_text: READ
   memory_list: READ

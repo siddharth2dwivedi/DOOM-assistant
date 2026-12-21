@@ -41,6 +41,7 @@ class AgentLoop:
         planner_fn: PlanFn | None = None,
         event_bus: Any | None = None,
         memory_store: Any | None = None,
+        task_memory: Any | None = None,
     ) -> None:
         self.config = config
         self.registry = registry
@@ -49,6 +50,7 @@ class AgentLoop:
         self._planner_fn = planner_fn
         self._event_bus = event_bus
         self._memory_store = memory_store
+        self._task_memory = task_memory
         self._client: Any | None = None
 
     def _get_client(self) -> Any:
@@ -235,6 +237,41 @@ class AgentLoop:
         )
         if active_intent.has_conflicts():
             return " ".join(active_intent.conflicts)
+
+        # Phase 3: Check verified exact/semantic task memory BEFORE invoking any LLM planner.
+        if self._task_memory is not None and not active_intent.is_correction:
+            rec = self._task_memory.lookup_exact(goal) or self._task_memory.lookup_semantic(goal)
+            if rec is not None and rec.is_replay_safe():
+                import re as _re
+                if not _re.search(r"\{[a-zA-Z0-9_]+\}", json.dumps(rec.steps)):
+                    all_ok = True
+                    executed_msg = ""
+                    for step in rec.steps:
+                        if self.kill_switch.is_triggered:
+                            return "DOOM stopped."
+                        chk = validate_step(active_intent, step["tool"], step.get("args") or {}, provider="task_memory")
+                        if not chk.ok:
+                            all_ok = False
+                            break
+                        r = self.registry.dispatch(step["tool"], step.get("args") or {})
+                        vr = verify_action(step["tool"], step.get("args") or {}, r, intent=active_intent)
+                        if not r.get("ok") or (not vr.verified and vr.status == "failed"):
+                            self._task_memory.record_failure(rec.id, str(r.get("error") or vr.mismatch))
+                            all_ok = False
+                            break
+                        executed_msg = str(r.get("message") or executed_msg)
+                    if all_ok:
+                        elapsed = (time.perf_counter() - t_start) * 1000.0
+                        self._task_memory.save_verified_recipe(
+                            signature=rec.signature,
+                            category=rec.category,
+                            steps=rec.steps,
+                            postconditions=rec.postconditions,
+                            target_strategy=rec.target_strategy,
+                            latency_ms=elapsed,
+                        )
+                        self.latency_logger.log("task_memory_hit", {"steps": float(len(rec.steps)), "reqs": 0.0}, elapsed)
+                        return executed_msg or "Done (reused learned workflow)."
 
         watcher = StopWatcher()
         watcher.start()

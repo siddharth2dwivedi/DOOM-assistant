@@ -73,6 +73,7 @@ class DoomBrain:
         memory_store: Any | None = None,
         conversation: ConversationMemory | None = None,
         apps_index: Any | None = None,
+        task_memory: Any | None = None,
     ) -> None:
         self.config = config
         self.registry = registry
@@ -81,6 +82,7 @@ class DoomBrain:
         self._event_bus = event_bus
         self._memory_store = memory_store
         self._apps_index = apps_index
+        self._task_memory = task_memory
         max_turns = int((config.raw.get("conversation") or {}).get("max_turns", 10))
         self.conversation = conversation or ConversationMemory(max_turns=max_turns)
         self._client: Any | None = None
@@ -175,6 +177,7 @@ class DoomBrain:
             latency_logger=self.latency_logger,
             event_bus=self._event_bus,
             memory_store=self._memory_store,
+            task_memory=self._task_memory,
         )
         reply = agent.run(user_text, intent=intent)
         self.conversation.add(user_text, reply)
