@@ -11,6 +11,7 @@ from doom.conversation import ConversationMemory
 from doom.fast_path import match_fast_path
 from doom.intent import extract_intent
 from doom.killswitch import KillSwitch
+from doom.lessons import diagnose_correction, resolve_followup_reference
 from doom.logger import LatencyLogger
 from doom.registry import ToolRegistry
 
@@ -74,6 +75,7 @@ class DoomBrain:
         conversation: ConversationMemory | None = None,
         apps_index: Any | None = None,
         task_memory: Any | None = None,
+        lessons_store: Any | None = None,
     ) -> None:
         self.config = config
         self.registry = registry
@@ -83,6 +85,8 @@ class DoomBrain:
         self._memory_store = memory_store
         self._apps_index = apps_index
         self._task_memory = task_memory
+        self._lessons_store = lessons_store
+        self._last_trace: dict[str, Any] | None = None
         max_turns = int((config.raw.get("conversation") or {}).get("max_turns", 10))
         self.conversation = conversation or ConversationMemory(max_turns=max_turns)
         self._client: Any | None = None
@@ -135,6 +139,37 @@ class DoomBrain:
             self.conversation.add(user_text, reply)
             return reply
 
+        # Phase 5: Correction detection & root-cause lesson learning (zero unnecessary LLM call)
+        if self._lessons_store is not None:
+            diag = diagnose_correction(user_text, self._last_trace)
+            if diag.is_correction:
+                ok_l, msg_l = self._lessons_store.save_lesson(diag)
+                reply = f"Understood. {diag.lesson_text}" if ok_l else msg_l
+                self.conversation.add(user_text, reply)
+                return reply
+
+        # Phase 5: Deterministic contextual follow-up resolution (tab/window/reuse)
+        follow = resolve_followup_reference(
+            user_text,
+            self.conversation.recent(limit=5),
+            last_trace=self._last_trace,
+        )
+        if follow is not None:
+            if "clarify" in follow:
+                reply = str(follow["clarify"])
+                self.conversation.add(user_text, reply)
+                return reply
+            chk = validate_step(intent, follow["tool"], follow.get("args") or {}, provider="followup")
+            if not chk.ok:
+                reply = f"Stopped: {chk.summary()}"
+                self.conversation.add(user_text, reply)
+                return reply
+            res = self.registry.dispatch(follow["tool"], follow.get("args") or {})
+            self._last_trace = {"tool": follow["tool"], "args": follow.get("args") or {}, "status": "ok" if res.get("ok") else "failed"}
+            reply = str(res.get("message") if res.get("ok") else res.get("error") or "Follow-up failed.")
+            self.conversation.add(user_text, reply)
+            return reply
+
         confirmed_music = str(prefs.get("music_platform") or "")
 
         # Tier 0: Local offline fast path (no Gemini call, < 2s)
@@ -157,6 +192,13 @@ class DoomBrain:
             stages["tool"] = (time.perf_counter() - t0) * 1000.0
             total = (time.perf_counter() - start) * 1000.0
             self.latency_logger.log("fast_path", stages, total)
+            self._last_trace = {
+                "tool": tool_name,
+                "args": args,
+                "status": "ok" if result.get("ok") else "failed",
+                "target": args.get("app_name") or args.get("query") or "",
+                "text": args.get("text") or "",
+            }
             reply = str(result.get("message", "Done.")) if result.get("ok") else str(result.get("error") or result.get("message") or "Action failed.")
             self.conversation.add(user_text, reply)
             return reply
@@ -178,6 +220,8 @@ class DoomBrain:
             event_bus=self._event_bus,
             memory_store=self._memory_store,
             task_memory=self._task_memory,
+            conversation=self.conversation,
+            lessons_store=self._lessons_store,
         )
         reply = agent.run(user_text, intent=intent)
         self.conversation.add(user_text, reply)

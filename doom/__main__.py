@@ -16,6 +16,7 @@ from doom.browser_tools import register_browser_tools
 from doom.browser_window import register_browser_window_tools
 from doom.context_tools import register_context_tools
 from doom.conversation import ConversationMemory
+from doom.lessons import LessonsStore, register_lessons_tools
 from doom.mcp_client import register_mcp_servers
 from doom.memory import MemoryStore, register_memory_tools
 from doom.message_skill import register_message_skill
@@ -53,6 +54,8 @@ def build_runtime() -> tuple[DoomConfig, DoomBrain, ToolRegistry, KillSwitch, Co
     register_memory_tools(registry, memory_store)
     task_memory = TaskMemoryStore()
     register_task_memory_tools(registry, task_memory)
+    lessons_store = LessonsStore()
+    register_lessons_tools(registry, lessons_store)
     register_message_skill(registry, config, gate, memory_store)
     register_browser_window_tools(registry, config, gate)
     browser_session = register_browser_tools(registry, config, gate)
@@ -72,6 +75,7 @@ def build_runtime() -> tuple[DoomConfig, DoomBrain, ToolRegistry, KillSwitch, Co
         conversation=conversation,
         apps_index=apps_index,
         task_memory=task_memory,
+        lessons_store=lessons_store,
     )
     kill_switch.register_callback(brain.close)
     return config, brain, registry, kill_switch, gate, latency_logger

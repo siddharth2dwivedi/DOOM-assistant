@@ -26,3 +26,10 @@ DOOM stores verified, reusable workflow recipes locally in **`data/task_memory.d
 - `"pin workflow <name>"` → `task_memory_pin` (`REVERSIBLE`)
 - `"forget task <name>"` → `task_memory_forget` (`REVERSIBLE`)
 - `"forget all tasks"` → `task_memory_forget_all` (`IRREVERSIBLE`, confirmation gate)
+- `"show lessons"` / `"list lessons"` → `lessons_list` (`READ`)
+- `"forget lesson <query>"` → `lessons_forget` (`REVERSIBLE`)
+- `"forget all lessons"` → `lessons_forget_all` (`IRREVERSIBLE`, confirmation gate)
+
+## Lessons From Corrections
+- Stored in the dedicated `lessons` table inside `data/task_memory.db` (`lesson`, `category`, `trigger_conditions`, `incorrect_behavior`, `corrected_behavior`, `confidence`, `uses`, `created_at`, `last_used_at`).
+- Only learned from explicit user corrections (never from untrusted webpage or app text) and strictly subordinate to explicit instructions, hard constraints, permissions, confirmation gates, and safety rules.

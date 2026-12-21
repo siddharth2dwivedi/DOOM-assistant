@@ -193,6 +193,10 @@ allowlist:
   - browser_click
   - browser_type
   - browser_read_page
+  # Part 5: Lessons learned from corrections
+  - lessons_list
+  - lessons_forget
+  - lessons_forget_all
   # Part 3: Persistent task memory tools
   - task_memory_list
   - task_memory_forget
@@ -241,6 +245,9 @@ permissions:
   browser_navigate: REVERSIBLE
   browser_click: REVERSIBLE
   browser_type: REVERSIBLE
+  lessons_list: READ
+  lessons_forget: REVERSIBLE
+  lessons_forget_all: IRREVERSIBLE
   task_memory_list: READ
   task_memory_forget: REVERSIBLE
   task_memory_pin: REVERSIBLE
