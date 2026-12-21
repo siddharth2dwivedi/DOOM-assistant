@@ -10,8 +10,9 @@
   - Phase 4B (`70ff70d`): `doom/browser_memory.py` live revalidation + replay bridge, `TASK_MEMORY.md` playbook
   - Phase 5 (`cea51b1`): `doom/lessons.py` EN/HI/Hinglish correction learning, SQLite `lessons` DB, `ConversationMemory` wired into `AgentLoop`
   - Phase 6 (`31ad365`): `doom/providers.py` schema/capabilities/circuit breakers/telemetry + `ModelRouter` wired into `AgentLoop`
-  - Phase 7: `tests/test_master_suite.py`, updated `README.md`, `PHASE7_FINAL_REPORT.md`
-- **Now**: All Master Roadmap phases (0–7) complete!
+  - Phase 7 (`052157b`): `tests/test_master_suite.py`, updated `README.md`, `PHASE7_FINAL_REPORT.md`
+  - **Emerald Core 3D HUD**: real offline WebGL 3D Arc Reactor (`doom/ui/hud.html`, `doom/ui/hud.py`, `doom/ui/theme.py`, `doom/__main__.py`) — lower-centre transparent overlay, brushed titanium/gunmetal concentric rings, glowing triangular emerald core, glass ring, micro orbiting particles, all 8 voice states + confirm, click-to-listen, mute toggle (`207 passed in 11.96s`)
+- **Now**: All Master Roadmap phases (0–7) + Emerald Core 3D HUD complete!
 - **Next**: Owner manual checks (optional Windows Hindi speech pack, wave smoothness, false triggers with music, echo cooldown) & push to GitHub when ready.
 - **Blockers**: `gemini-2.5-computer-use-preview-10-2025` returns `429 RESOURCE_EXHAUSTED` on free-tier `GEMINI_API_KEY`; no Hindi SAPI voice installed (`David` & `Zira` EN-US `409` only); no second chat app installed; `Media Player` (WinUI 3) exposes only title-bar buttons to UIA.
 

@@ -45,15 +45,28 @@ def _find_hud_hwnd(title: str = "DOOM HUD") -> int:
 class _HudApi:
     """JS -> Python bridge exposed to pywebview."""
 
-    def __init__(self, on_confirm: Callable[[bool], None]) -> None:
+    def __init__(
+        self,
+        on_confirm: Callable[[bool], None],
+        on_toggle_listen: Callable[[], None],
+        on_toggle_mute: Callable[[], bool],
+    ) -> None:
         self._on_confirm = on_confirm
+        self._on_toggle_listen = on_toggle_listen
+        self._on_toggle_mute = on_toggle_mute
 
     def resolve_confirm(self, approved: bool) -> None:
         self._on_confirm(bool(approved))
 
+    def toggle_listen(self) -> None:
+        self._on_toggle_listen()
+
+    def toggle_mute(self) -> bool:
+        return bool(self._on_toggle_mute())
+
 
 class DoomHud:
-    """Borderless always-on-top WebView2 HUD listening to UIEventBus."""
+    """Borderless always-on-top lower-centre WebView2 3D Emerald Core overlay."""
 
     def __init__(
         self,
@@ -63,12 +76,17 @@ class DoomHud:
         max_fps: int = 60,
         reduced_motion: bool = False,
         pilot_cursor: bool = False,
+        on_toggle_listen: Callable[[], None] | None = None,
+        on_toggle_mute: Callable[[], bool] | None = None,
     ) -> None:
         self.bus = bus
         self._auto_hide = auto_hide_fullscreen
         self._max_fps = max(10, min(60, int(max_fps)))
         self._reduced_motion = bool(reduced_motion)
         self._pilot_cursor = bool(pilot_cursor)
+        self._on_toggle_listen: Callable[[], None] = on_toggle_listen or (lambda: None)
+        self._on_toggle_mute: Callable[[], bool] = on_toggle_mute or (lambda: False)
+        self._muted = False
         self._window: Any | None = None
         self._hwnd = 0
         self._ready = False
@@ -86,13 +104,29 @@ class DoomHud:
             except Exception:
                 pass
 
+    def _handle_toggle_listen(self) -> None:
+        try:
+            self._on_toggle_listen()
+        except Exception:
+            pass
+
+    def _handle_toggle_mute(self) -> bool:
+        self._muted = not self._muted
+        try:
+            res = self._on_toggle_mute()
+            if isinstance(res, bool):
+                self._muted = res
+        except Exception:
+            pass
+        self.bus.emit("muted", value=self._muted)
+        return self._muted
+
     def _on_event(self, event: UIEvent) -> None:
         if not self._ready:
             return
         if event.kind == "state":
-            val = str(event.data.get("value", "idle"))
-            # Idle orb stays click-through; expanded/confirm captures clicks.
-            _set_click_through(self._hwnd, enabled=(val == "idle"))
+            # Keep the compact lower-centre reactor clickable for manual listen toggle.
+            _set_click_through(self._hwnd, enabled=False)
         payload = json.dumps(event.data)
         self._eval(f"window.doomEvent({json.dumps(event.kind)}, {payload});")
 
@@ -131,20 +165,23 @@ class DoomHud:
     def _on_loaded(self) -> None:
         self._ready = True
         self._hwnd = _find_hud_hwnd("DOOM HUD")
-        _set_click_through(self._hwnd, enabled=True)
+        _set_click_through(self._hwnd, enabled=False)
         vars_json = json.dumps(theme.to_css_vars())
-        self._eval(f"window.doomApplyTheme({vars_json}, {self._max_fps}, {str(self._reduced_motion).lower()});")
+        labels_json = json.dumps(theme.STATE_LABELS)
+        self._eval(f"window.doomApplyTheme({vars_json}, {self._max_fps}, {str(self._reduced_motion).lower()}, {labels_json});")
         threading.Thread(target=self._monitor_loop, daemon=True, name="doom-hud-monitor").start()
 
     def run(self) -> None:
-        """Launch the WebView2 HUD window on the main thread."""
+        """Launch the lower-centre WebView2 3D Emerald Core window on the main thread."""
         import webview
 
         html_path = Path(__file__).resolve().parent / "hud.html"
-        api = _HudApi(self._resolve_confirm)
-        w, h = 460, 175
+        api = _HudApi(self._resolve_confirm, self._handle_toggle_listen, self._handle_toggle_mute)
+        w, h = theme.REACTOR_WIDTH, theme.REACTOR_HEIGHT
         sw = int(ctypes.windll.user32.GetSystemMetrics(0))
+        sh = int(ctypes.windll.user32.GetSystemMetrics(1))
         x = (sw - w) // 2
+        y = max(12, sh - h - theme.BOTTOM_MARGIN)
 
         self._window = webview.create_window(
             "DOOM HUD",
@@ -153,7 +190,7 @@ class DoomHud:
             width=w,
             height=h,
             x=x,
-            y=8,
+            y=y,
             frameless=True,
             on_top=True,
             transparent=True,

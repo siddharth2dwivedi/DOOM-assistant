@@ -234,9 +234,16 @@ def main(argv: list[str] | None = None) -> int:
         on_error=lambda msg: (bus.set_state("error"), bus.set_error(msg)),
     )
     backend = _select_voice_backend(config, brain, registry, kill_switch, callbacks, latency_logger, event_bus=bus)
-    if not use_hud:
+    if use_hud:
+        ui_obj._on_toggle_listen = backend.start_listening  # type: ignore[attr-defined]
+    else:
         ui_obj._on_wake_click = backend.start_listening  # type: ignore[attr-defined]
         ui_obj._on_kill_click = lambda: kill_switch.trigger("ui")  # type: ignore[attr-defined]
+
+    def _on_wake() -> None:
+        bus.set_state("wake")
+        bus.set_step(0, "DOOM ONLINE")
+        backend.start_listening()
 
     from doom.voice.double_shift import DoubleShiftListener
 
@@ -264,7 +271,7 @@ def main(argv: list[str] | None = None) -> int:
         model_name=config.wake_word_model,
         threshold=config.wake_word_threshold,
         sample_rate=config.sample_rate,
-        on_wake=backend.start_listening,
+        on_wake=_on_wake,
     )
     wake.start()
 
