@@ -1,8 +1,8 @@
 # DOOM Progress
 
 ## Status
-- **Done**: M1–M4, M1.5a, Pilot port, WebView2 HUD, Part 2, Part 3, Hands-free voice, Nemotron single-step fallback, generic name-based messaging, shared text pipeline, Double Shift hotkey, Universal Generality Architecture, live generality proofs (`d888f23`), Phase 0 (`147d961`), Phase 1 (`d600f4b`), Phase 2 (`62214b4`), Phase 4A (`95a9831`), Phase 3 (`022f4d4`), Phase 4B (`70ff70d`), and **Phase 5** (`doom/lessons.py` EN/HI/Hinglish correction detection, root-cause diagnosis, SQLite `lessons` table in `data/task_memory.db`, `ConversationMemory` + `LessonsStore` wired into `AgentLoop` & `DoomBrain`, deterministic follow-ups, untrusted/secret guard; `188 passed in 12.81s`).
-- **Now**: Phase 5 complete — waiting for approval to start Phase 6 (Intelligent Multi-Provider Architecture).
+- **Done**: M1–M4, M1.5a, Pilot port, WebView2 HUD, Part 2, Part 3, Hands-free voice, Nemotron single-step fallback, generic name-based messaging, shared text pipeline, Double Shift hotkey, Universal Generality Architecture, live generality proofs (`d888f23`), Phase 0 (`147d961`), Phase 1 (`d600f4b`), Phase 2 (`62214b4`), Phase 4A (`95a9831`), Phase 3 (`022f4d4`), Phase 4B (`70ff70d`), Phase 5 (`cea51b1`), and **Phase 6** (`doom/providers.py` common schema + capabilities + `CircuitBreaker` + `ProviderTelemetry`, extended `doom/router.py` with quota/breaker/multi-step gating, wired `ModelRouter` directly into `AgentLoop` replacing hardcoded fallback; `193 passed in 9.52s`).
+- **Now**: Phase 6 complete — waiting for approval to start Phase 7 (Optimization, Final Generality Suite, Docs & Report).
 - **Next**: Owner manual checks (install Windows Hindi voice if spoken Hindi TTS is desired; wave smoothness; false triggers with music).
 - **Blockers**: `gemini-2.5-computer-use-preview-10-2025` returns `429 RESOURCE_EXHAUSTED` on free-tier `GEMINI_API_KEY`; no Hindi SAPI voice installed (`David` & `Zira` EN-US `409` only); no second chat app installed; `Media Player` (WinUI 3) exposes only title-bar buttons to UIA.
 

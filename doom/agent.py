@@ -22,6 +22,7 @@ from doom.intent import Intent, extract_intent
 from doom.killswitch import KillSwitch
 from doom.logger import LatencyLogger
 from doom.registry import ToolRegistry
+from doom.router import ModelRouter
 from doom.stop_watch import StopWatcher
 from doom.verifier import is_safe_to_retry, verify_action
 
@@ -44,6 +45,7 @@ class AgentLoop:
         task_memory: Any | None = None,
         conversation: Any | None = None,
         lessons_store: Any | None = None,
+        router: ModelRouter | None = None,
     ) -> None:
         self.config = config
         self.registry = registry
@@ -55,6 +57,7 @@ class AgentLoop:
         self._task_memory = task_memory
         self._conversation = conversation
         self._lessons_store = lessons_store
+        self._router = router or ModelRouter(config, provider_cap=config.agent_max_gemini_requests)
         self._client: Any | None = None
 
     def _get_client(self) -> Any:
@@ -301,20 +304,46 @@ class AgentLoop:
                     return "Reached the Gemini request cap for this command."
 
                 reqs_used += 1
-                plan_fn = self._planner_fn or self._plan_with_gemini
-                try:
-                    decision = plan_fn(goal, history, observation)
-                except Exception as exc:
-                    # Data-driven routing rule: Nemotron fallback is used for single-step calls only
-                    # (step_num == 1) because multi-step Calculator proof scored 1/3.
-                    if self._planner_fn is None and step_num == 1 and self._get_nvidia_fallback_models():
-                        try:
-                            decision = self._plan_with_nvidia(goal, history, observation)
-                            self.latency_logger.log("nvidia_fallback", {"step": float(step_num)}, 0.0)
-                        except Exception as fb_exc:
-                            return f"Could not plan next step (Gemini & NVIDIA failed): {str(fb_exc).splitlines()[0][:100]}"
-                    else:
+                is_multi = step_num > 1
+                if self._planner_fn is not None:
+                    try:
+                        t_plan = time.perf_counter()
+                        decision = self._planner_fn(goal, history, observation)
+                        self._router.record("custom", latency_ms=(time.perf_counter() - t_plan) * 1000.0, ok=True)
+                    except Exception as exc:
                         return f"Could not plan next step: {str(exc).splitlines()[0][:100]}"
+                else:
+                    # Phase 6: Router-driven provider selection with circuit breaker & failover
+                    decision = None
+                    tried: set[str] = set()
+                    last_err: Exception | None = None
+                    for _ in range(3):
+                        route = self._router.pick(
+                            failures=same_failure_count,
+                            multi_step=is_multi,
+                            exclude=tried,
+                        )
+                        if route.kind == "rules":
+                            break
+                        tried.add(route.tier_name)
+                        t_plan = time.perf_counter()
+                        try:
+                            if route.kind == "gemini":
+                                decision = self._plan_with_gemini(goal, history, observation)
+                                decision.setdefault("provider", route.tier_name)
+                            elif route.kind == "nvidia" and self._get_nvidia_fallback_models():
+                                decision = self._plan_with_nvidia(goal, history, observation)
+                                self.latency_logger.log("nvidia_fallback", {"step": float(step_num)}, 0.0)
+                            else:
+                                continue
+                            self._router.record(route.tier_name, latency_ms=(time.perf_counter() - t_plan) * 1000.0, ok=True)
+                            break
+                        except Exception as exc:
+                            last_err = exc
+                            self._router.record(route.tier_name, latency_ms=(time.perf_counter() - t_plan) * 1000.0, ok=False)
+                    if decision is None:
+                        msg = str(last_err).splitlines()[0][:100] if last_err else "no healthy provider available"
+                        return f"Could not plan next step: {msg}"
 
                 if self.kill_switch.is_triggered:
                     return "DOOM stopped."
