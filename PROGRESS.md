@@ -1,8 +1,8 @@
 # DOOM Progress
 
 ## Status
-- **Done**: M1–M4, M1.5a, Pilot port, WebView2 HUD, Part 2, Part 3, Hands-free voice, Nemotron single-step fallback, generic name-based messaging, shared text pipeline, Double Shift hotkey, Universal Generality Architecture (`AGENTS.md` rule + anti-hardcode test, `doom/resolver.py`, `doom/apps_index.py` indexing 144 Start Menu apps, `doom/ui_actions.py`, `doom/failure.py`, `doom/conversation.py`, `doom/voice/tts_select.py`), **and live generality proofs + fixes** (wired `ConversationMemory` into `DoomBrain` + `doom/__main__.py`; fixed WhatsApp WebView2 96x `RootWebArea` walk, empty-name `Edit` search box fallback, `activate_element` row click, and timestamp/preview deduplication).
-- **Now**: Complete (111/111 tests green; zero hardcoded personal/song names; real proofs reported honestly).
+- **Done**: M1–M4, M1.5a, Pilot port, WebView2 HUD, Part 2, Part 3, Hands-free voice, Nemotron single-step fallback, generic name-based messaging, shared text pipeline, Double Shift hotkey, Universal Generality Architecture, live generality proofs (`d888f23`), pushed to GitHub (`origin/main`), and **Phase 0** (12 permanent principles in `AGENTS.md`, `111 passed in 3.90s` baseline, cold latency table, real Windows default browser `BraveHTML` vs Playwright/CDP investigation in `PHASE0_REPORT.md`).
+- **Now**: Phase 0 complete — waiting for approval to start Phase 1 (Structured Intent, Hard Constraints & Platform Enforcement).
 - **Next**: Owner manual checks (install Windows Hindi voice if spoken Hindi TTS is desired; wave smoothness; false triggers with music).
 - **Blockers**: `gemini-2.5-computer-use-preview-10-2025` returns `429 RESOURCE_EXHAUSTED` on free-tier `GEMINI_API_KEY`; no Hindi SAPI voice installed (`David` & `Zira` EN-US `409` only); no second chat app installed; `Media Player` (WinUI 3) exposes only title-bar buttons to UIA.
 
