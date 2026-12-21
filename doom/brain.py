@@ -6,6 +6,7 @@ import time
 from typing import Any, Callable
 
 from doom.config import DoomConfig
+from doom.conversation import ConversationMemory
 from doom.fast_path import match_fast_path
 from doom.killswitch import KillSwitch
 from doom.logger import LatencyLogger
@@ -68,6 +69,7 @@ class DoomBrain:
         latency_logger: LatencyLogger | None = None,
         event_bus: Any | None = None,
         memory_store: Any | None = None,
+        conversation: ConversationMemory | None = None,
     ) -> None:
         self.config = config
         self.registry = registry
@@ -75,6 +77,8 @@ class DoomBrain:
         self.latency_logger = latency_logger or LatencyLogger()
         self._event_bus = event_bus
         self._memory_store = memory_store
+        max_turns = int((config.raw.get("conversation") or {}).get("max_turns", 10))
+        self.conversation = conversation or ConversationMemory(max_turns=max_turns)
         self._client: Any | None = None
 
     def _get_client(self) -> Any:
@@ -105,6 +109,13 @@ class DoomBrain:
 
         self.kill_switch.reset()
 
+        low = " ".join((user_text or "").strip().lower().split())
+        if any(p in low for p in ("forget this conversation", "clear this conversation", "clear conversation", "is baat ko bhool jao")):
+            self.conversation.clear()
+            return "Conversation cleared."
+        if any(p in low for p in ("what did you say before", "what did you just say", "repeat what you said", "repeat that", "tumne pehle kya kaha", "pehle kya bola")):
+            return self.conversation.last_reply()
+
         # Tier 0: Local offline fast path (no Gemini call, < 2s)
         fast = match_fast_path(user_text, self.config.apps)
         if fast is not None:
@@ -114,9 +125,9 @@ class DoomBrain:
             stages["tool"] = (time.perf_counter() - t0) * 1000.0
             total = (time.perf_counter() - start) * 1000.0
             self.latency_logger.log("fast_path", stages, total)
-            if result.get("ok"):
-                return str(result.get("message", "Done."))
-            return str(result.get("error") or result.get("message") or "Action failed.")
+            reply = str(result.get("message", "Done.")) if result.get("ok") else str(result.get("error") or result.get("message") or "Action failed.")
+            self.conversation.add(user_text, reply)
+            return reply
 
         # Tier 1+: Multi-step general agent loop (observe -> plan ONE step -> act -> verify)
         if not self.config.api_key:
@@ -135,4 +146,6 @@ class DoomBrain:
             event_bus=self._event_bus,
             memory_store=self._memory_store,
         )
-        return agent.run(user_text)
+        reply = agent.run(user_text)
+        self.conversation.add(user_text, reply)
+        return reply

@@ -25,7 +25,20 @@ from doom.permissions import ConfirmationGate
 from doom.registry import ToolRegistry
 from doom.safety import is_sensitive_screen
 from doom.text_output import insert_text, normalize_text, sanitize_query
+from doom.ui_actions import activate_element
 from doom.universal_tools import _find_window, _find_window_by_process, _wait_for_window
+
+
+def _get_root_scope(win: Any) -> Any:
+    """For WebView2 apps that duplicate RootWebArea in win.descendants(), scope to the first Document."""
+    try:
+        for child in win.descendants(control_type="Document"):
+            aid = (getattr(child.element_info, "automation_id", "") or "").strip()
+            if aid == "RootWebArea":
+                return child
+    except Exception:
+        pass
+    return win
 
 
 def pick_chat_match(target_name: str, candidates: list[str]) -> tuple[str, list[str]]:
@@ -136,22 +149,27 @@ def _send_via_uia(
         pass
     time.sleep(0.25)
 
-    # Find & focus search box
+    scope = _get_root_scope(win)
+
+    # Find & focus search box (hint-matched Edit first; generic first non-message Edit fallback for WebView2)
     search_box = None
-    for elem in win.descendants():
+    first_edit = None
+    for elem in scope.descendants(control_type="Edit"):
         try:
             info = elem.element_info
-            if str(getattr(info, "control_type", "")) != "Edit":
-                continue
             name_low = (getattr(info, "name", "") or "").strip().lower()
             if any(h in name_low for h in search_hints):
                 search_box = elem
                 break
+            if first_edit is None and not any(mh in name_low for mh in msg_hints):
+                first_edit = elem
         except Exception:
             continue
+    if search_box is None:
+        search_box = first_edit
 
     if search_box is None:
-        return {"ok": False, "error": f"Could not find the search box in {app_label}."}
+        return {"ok": False, "step_failed": "search_box_not_found", "error": f"Could not find the search box in {app_label}."}
 
     try:
         search_box.click_input()
@@ -160,12 +178,24 @@ def _send_via_uia(
     time.sleep(0.15)
     keyboard.send_keys("^a{BACKSPACE}", pause=0.02)
     insert_text(sanitize_query(recipient))
-    time.sleep(0.8)
+    time.sleep(0.9)
+
+    # Re-scope after search updates the DOM; prefer DataGrid rows when present.
+    scope = _get_root_scope(win)
+    grid_scope = scope
+    try:
+        for g in scope.descendants(control_type="DataGrid"):
+            gname = (getattr(g.element_info, "name", "") or "").lower()
+            if "search" in gname or "chat" in gname:
+                grid_scope = g
+                break
+    except Exception:
+        pass
 
     # Collect compact candidate chat names ONLY (never log message previews/bodies).
     candidates: list[str] = []
     cand_elems: dict[str, Any] = {}
-    for elem in win.descendants():
+    for elem in grid_scope.descendants():
         try:
             info = elem.element_info
             role = str(getattr(info, "control_type", "") or "")
@@ -174,10 +204,12 @@ def _send_via_uia(
             raw_name = (getattr(info, "name", "") or "").strip()
             if not raw_name or len(raw_name) > 50:
                 continue
-            # Keep only short single-line chat title candidates
+            # Keep only short single-line chat title candidates and strip trailing timestamps/previews
             title_part = raw_name.splitlines()[0].strip()
+            title_part = re.sub(r"\s+\d{1,2}:\d{2}\s*(?:am|pm)?\b.*$", "", title_part, flags=re.IGNORECASE).strip()
+            title_part = re.sub(r"\s+(?:yesterday|today)\b.*$", "", title_part, flags=re.IGNORECASE).strip()
             low = title_part.lower()
-            if any(
+            if not title_part or any(
                 skip in low
                 for skip in (
                     "search",
@@ -193,10 +225,11 @@ def _send_via_uia(
                     "video call",
                     "attach",
                     "send document",
+                    "ask meta ai",
                 )
             ):
                 continue
-            if title_part not in cand_elems:
+            if low not in {c.lower() for c in candidates}:
                 candidates.append(title_part)
                 cand_elems[title_part] = elem
         except Exception:
@@ -204,25 +237,21 @@ def _send_via_uia(
 
     status, matches = pick_chat_match(recipient, candidates)
     if status == "none":
-        return {"ok": False, "error": f"I couldn't find {recipient} in {app_label}."}
+        return {"ok": False, "step_failed": "no_match", "error": f"I couldn't find {recipient} in {app_label}."}
     if status == "ambiguous":
         options = " or ".join(matches[:2])
-        return {"ok": False, "error": f"{options}?", "ambiguous": True, "matches": matches}
+        return {"ok": False, "step_failed": "ambiguous_match", "error": f"{options}?", "ambiguous": True, "matches": matches}
 
     chosen = matches[0]
-    try:
-        cand_elems[chosen].click_input()
-    except Exception:
-        try:
-            cand_elems[chosen].invoke()
-        except Exception:
-            return {"ok": False, "error": f"Found '{chosen}' in {app_label}, but could not open the chat."}
-    time.sleep(0.6)
+    clicked_ok, click_method = activate_element(cand_elems[chosen], retries=1)
+    if not clicked_ok:
+        return {"ok": False, "step_failed": "click_failed", "error": f"Found '{chosen}' in {app_label}, but could not open the chat ({click_method})."}
+    time.sleep(0.7)
 
     # Verify chat header contains the intended recipient name (ignore timestamps on DataItem rows).
-    # WhatsApp Desktop puts the open chat header past the sidebar elements, so do not stop at 60.
+    scope = _get_root_scope(win)
     header_texts: list[str] = []
-    for elem in win.descendants():
+    for elem in scope.descendants():
         try:
             info = elem.element_info
             role = str(getattr(info, "control_type", "") or "")
@@ -235,15 +264,13 @@ def _send_via_uia(
 
     # Verify chat header contains the intended recipient name (ignore timestamps on DataItem rows).
     if not verify_chat_header(recipient, header_texts):
-        return {"ok": False, "error": f"Header mismatch: opened chat did not match '{recipient}'. Stopped without sending."}
+        return {"ok": False, "step_failed": "header_mismatch", "error": f"Header mismatch: opened chat did not match '{recipient}'. Stopped without sending."}
 
     # Focus message input box and type text WITHOUT sending yet.
     msg_box = None
-    for elem in win.descendants():
+    for elem in scope.descendants(control_type="Edit"):
         try:
             info = elem.element_info
-            if str(getattr(info, "control_type", "")) != "Edit":
-                continue
             name_low = (getattr(info, "name", "") or "").strip().lower()
             if any(h in name_low for h in msg_hints):
                 msg_box = elem

@@ -57,12 +57,14 @@ def build_runtime() -> tuple[DoomConfig, DoomBrain, ToolRegistry, KillSwitch, Co
     load_enabled_plugins(registry, (config.raw.get("plugins") or {}).get("enabled", []))
     register_mcp_servers(registry, list(config.raw.get("mcp_servers") or []))
 
+    conversation = ConversationMemory(max_turns=int((config.raw.get("conversation") or {}).get("max_turns", 10)))
     brain = DoomBrain(
         config=config,
         registry=registry,
         kill_switch=kill_switch,
         latency_logger=latency_logger,
         memory_store=memory_store,
+        conversation=conversation,
     )
     kill_switch.register_callback(brain.close)
     return config, brain, registry, kill_switch, gate, latency_logger
