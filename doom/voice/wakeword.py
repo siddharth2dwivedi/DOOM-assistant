@@ -54,6 +54,9 @@ class WakeWordListener:
             return
 
         oww = Model(wakeword_models=[self.model_name], inference_framework="onnx")
+        from pathlib import Path
+
+        target_key = Path(self.model_name).stem.lower()
 
         def _cb(indata: object, frames: int, time_info: object, status: object) -> None:
             if self._stop.is_set():
@@ -61,7 +64,7 @@ class WakeWordListener:
             pcm = (np.squeeze(indata) * 32767.0).astype(np.int16)  # type: ignore[arg-type]
             scores = oww.predict(pcm)
             for key, score in scores.items():
-                if self.model_name in key and float(score) >= self.threshold:
+                if target_key in key.lower() and float(score) >= self.threshold:
                     self._on_wake()
                     oww.reset()
                     break
