@@ -234,9 +234,7 @@ def main(argv: list[str] | None = None) -> int:
         on_error=lambda msg: (bus.set_state("error"), bus.set_error(msg)),
     )
     backend = _select_voice_backend(config, brain, registry, kill_switch, callbacks, latency_logger, event_bus=bus)
-    if use_hud:
-        ui_obj._on_toggle_listen = backend.start_listening  # type: ignore[attr-defined]
-    else:
+    if not use_hud:
         ui_obj._on_wake_click = backend.start_listening  # type: ignore[attr-defined]
         ui_obj._on_kill_click = lambda: kill_switch.trigger("ui")  # type: ignore[attr-defined]
 
@@ -261,54 +259,13 @@ def main(argv: list[str] | None = None) -> int:
     )
     hotkeys.start()
 
-    wake_sec = config.raw.get("wake_word", {}) or {}
-    wake_ack = bool(wake_sec.get("acknowledge", False))
-    wake_ack_text = str(wake_sec.get("acknowledge_text", "Yes? I'm listening."))
-
-    def _on_wake() -> None:
-        if getattr(backend, "is_muted", False):
-            return
-        bus.set_state("wake")
-        bus.set_step(0, "DOOM ONLINE")
-        if wake_ack:
-            try:
-                import comtypes.client
-
-                v = comtypes.client.CreateObject("SAPI.SpVoice")
-                v.Speak(wake_ack_text, 1)
-            except Exception:
-                pass
-        backend.start_listening()
-
     wake = WakeWordListener(
         enabled=config.wake_word_enabled,
         model_name=config.wake_word_model,
-        wake_phrase=str(wake_sec.get("phrase", "Hey DOOM")),
         threshold=config.wake_word_threshold,
-        cooldown_seconds=float(wake_sec.get("cooldown_seconds", 2.0)),
         sample_rate=config.sample_rate,
-        on_wake=_on_wake,
-        on_error=lambda msg: (bus.set_state("error"), bus.set_error(msg)),
+        on_wake=backend.start_listening,
     )
-
-    if use_hud:
-        def _toggle_mute() -> bool:
-            new_muted = not bool(getattr(backend, "is_muted", False))
-            if hasattr(backend, "set_muted"):
-                backend.set_muted(new_muted)
-            wake.set_muted(new_muted)
-            return new_muted
-
-        def _submit_text(cmd_text: str) -> None:
-            bus.set_transcript(cmd_text)
-            bus.set_state("thinking")
-            reply = brain.handle_text(cmd_text)
-            bus.set_reply(reply)
-            bus.set_state("success")
-
-        ui_obj._on_toggle_mute = _toggle_mute  # type: ignore[attr-defined]
-        ui_obj._on_set_wake_enabled = wake.set_enabled  # type: ignore[attr-defined]
-        ui_obj._on_submit_text = _submit_text  # type: ignore[attr-defined]
     wake.start()
 
     try:

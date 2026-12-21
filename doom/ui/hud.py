@@ -45,38 +45,15 @@ def _find_hud_hwnd(title: str = "DOOM HUD") -> int:
 class _HudApi:
     """JS -> Python bridge exposed to pywebview."""
 
-    def __init__(
-        self,
-        on_confirm: Callable[[bool], None],
-        on_toggle_listen: Callable[[], None],
-        on_toggle_mute: Callable[[], bool],
-        on_set_wake_enabled: Callable[[bool], None],
-        on_submit_text: Callable[[str], None],
-    ) -> None:
+    def __init__(self, on_confirm: Callable[[bool], None]) -> None:
         self._on_confirm = on_confirm
-        self._on_toggle_listen = on_toggle_listen
-        self._on_toggle_mute = on_toggle_mute
-        self._on_set_wake_enabled = on_set_wake_enabled
-        self._on_submit_text = on_submit_text
 
     def resolve_confirm(self, approved: bool) -> None:
         self._on_confirm(bool(approved))
 
-    def toggle_listen(self) -> None:
-        self._on_toggle_listen()
-
-    def toggle_mute(self) -> bool:
-        return bool(self._on_toggle_mute())
-
-    def set_wake_enabled(self, enabled: bool) -> None:
-        self._on_set_wake_enabled(bool(enabled))
-
-    def submit_text(self, text: str) -> None:
-        self._on_submit_text(str(text or ""))
-
 
 class DoomHud:
-    """Borderless always-on-top lower-centre WebView2 3D Emerald Core overlay."""
+    """Borderless always-on-top WebView2 HUD listening to UIEventBus."""
 
     def __init__(
         self,
@@ -86,19 +63,12 @@ class DoomHud:
         max_fps: int = 60,
         reduced_motion: bool = False,
         pilot_cursor: bool = False,
-        on_toggle_listen: Callable[[], None] | None = None,
-        on_toggle_mute: Callable[[], bool] | None = None,
     ) -> None:
         self.bus = bus
         self._auto_hide = auto_hide_fullscreen
         self._max_fps = max(10, min(60, int(max_fps)))
         self._reduced_motion = bool(reduced_motion)
         self._pilot_cursor = bool(pilot_cursor)
-        self._on_toggle_listen: Callable[[], None] = on_toggle_listen or (lambda: None)
-        self._on_toggle_mute: Callable[[], bool] = on_toggle_mute or (lambda: False)
-        self._on_set_wake_enabled: Callable[[bool], None] = lambda _en: None
-        self._on_submit_text: Callable[[str], None] = lambda _txt: None
-        self._muted = False
         self._window: Any | None = None
         self._hwnd = 0
         self._ready = False
@@ -116,41 +86,13 @@ class DoomHud:
             except Exception:
                 pass
 
-    def _handle_toggle_listen(self) -> None:
-        try:
-            self._on_toggle_listen()
-        except Exception:
-            pass
-
-    def _handle_toggle_mute(self) -> bool:
-        self._muted = not self._muted
-        try:
-            res = self._on_toggle_mute()
-            if isinstance(res, bool):
-                self._muted = res
-        except Exception:
-            pass
-        self.bus.emit("muted", value=self._muted)
-        return self._muted
-
-    def _handle_set_wake_enabled(self, enabled: bool) -> None:
-        try:
-            self._on_set_wake_enabled(bool(enabled))
-        except Exception:
-            pass
-
-    def _handle_submit_text(self, text: str) -> None:
-        cleaned = (text or "").strip()
-        if not cleaned:
-            return
-        threading.Thread(target=self._on_submit_text, args=(cleaned,), daemon=True, name="doom-hud-text").start()
-
     def _on_event(self, event: UIEvent) -> None:
         if not self._ready:
             return
         if event.kind == "state":
-            # Keep the compact lower-centre reactor clickable for manual listen toggle.
-            _set_click_through(self._hwnd, enabled=False)
+            val = str(event.data.get("value", "idle"))
+            # Idle orb stays click-through; expanded/confirm captures clicks.
+            _set_click_through(self._hwnd, enabled=(val == "idle"))
         payload = json.dumps(event.data)
         self._eval(f"window.doomEvent({json.dumps(event.kind)}, {payload});")
 
@@ -189,29 +131,22 @@ class DoomHud:
     def _on_loaded(self) -> None:
         self._ready = True
         self._hwnd = _find_hud_hwnd("DOOM HUD")
-        _set_click_through(self._hwnd, enabled=False)
+        _set_click_through(self._hwnd, enabled=True)
         vars_json = json.dumps(theme.to_css_vars())
-        labels_json = json.dumps(theme.STATE_LABELS)
-        self._eval(f"window.doomApplyTheme({vars_json}, {self._max_fps}, {str(self._reduced_motion).lower()}, {labels_json});")
+        self._eval(f"window.doomApplyTheme({vars_json}, {self._max_fps}, {str(self._reduced_motion).lower()});")
         threading.Thread(target=self._monitor_loop, daemon=True, name="doom-hud-monitor").start()
 
     def run(self) -> None:
-        """Launch the lower-centre WebView2 3D Emerald Core window on the main thread."""
+        """Launch the WebView2 HUD window on the main thread."""
         import webview
 
         html_path = Path(__file__).resolve().parent / "hud.html"
-        api = _HudApi(
-            self._resolve_confirm,
-            self._handle_toggle_listen,
-            self._handle_toggle_mute,
-            self._handle_set_wake_enabled,
-            self._handle_submit_text,
-        )
-        w, h = theme.REACTOR_WIDTH, theme.REACTOR_HEIGHT
+        api = _HudApi(self._resolve_confirm)
+        w, h = 460, 175
         sw = int(ctypes.windll.user32.GetSystemMetrics(0))
         sh = int(ctypes.windll.user32.GetSystemMetrics(1))
         x = (sw - w) // 2
-        y = max(12, sh - h - theme.BOTTOM_MARGIN)
+        y = max(12, sh - h - 52)
 
         self._window = webview.create_window(
             "DOOM HUD",
