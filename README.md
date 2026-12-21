@@ -20,14 +20,21 @@ Copy-Item .env.example .env   # add GEMINI_API_KEY (and optional GROQ_API_KEY / 
 - `NVIDIA_API_KEY`: Optional fallback provider (`config.yaml` tiers `fallback` + `fallback_2`). **Privacy note**: with the NVIDIA fallback on, command text goes to NVIDIA (`integrate.api.nvidia.com`).
 
 ## Key `config.yaml` Options
-- `voice.backend`: `"hybrid"` (default strict PTT), `"live"` (optional Gemini Live), `"fallback"`.
-- `wake_word.enabled`: `false` by default (`hey_jarvis` placeholder via `openwakeword`).
-- `ui.mode`: `"hud"` (WebView2 `pywebview`) or `"island"` (CustomTkinter fallback). `ui.max_fps: 30`, `ui.pilot_cursor: false`.
+- `preferences`: Editable defaults (`music_platform`, `browser`, `known_browsers`, `known_platforms`). Explicit user instructions **always** override preferences and learned lessons.
+- `voice.backend`: `"handsfree"` (wake word + silence endpointing + Groq STT + SAPI TTS), `"hybrid"` (PTT), `"live"` (optional Gemini Live), `"fallback"`.
+- `hotkey`: Double Shift activation (`key: "either"`, `double_tap_ms: 350`, `max_tap_hold_ms: 250`, `cooldown_ms: 600`).
+- `wake_word.enabled`: `true` (`hey_jarvis` placeholder via `openwakeword`, local mic in RAM only).
+- `ui.mode`: `"hud"` (WebView2 `pywebview`) or `"island"` (CustomTkinter fallback). `ui.max_fps: 60`, `ui.reduced_motion: false`, `ui.pilot_cursor: false`.
 - `agent`: `max_steps: 10`, `max_gemini_requests_per_command: 10`, `max_ui_elements: 40`.
-- `confirm_rules`: Config-driven confirmation keywords (`send`, `delete`, `pay`, `buy`, `uninstall`, etc.) and `confirm_close_only_if_unsaved: true`.
+- `confirm_rules`: Config-driven confirmation categories (`send_message`, `send_email`, `delete`, `pay_or_buy`, `close_unsaved`, `uninstall`, `post_publicly`) and `confirm_close_only_if_unsaved: true`.
 - `plugins.enabled`: List plugin names from `plugins/*.py` (all disabled by default).
 - `mcp_servers`: Add stdio MCP servers (tools default to `IRREVERSIBLE`; results are `DATA`).
-- `browser`: Attaches Playwright to a dedicated Chrome profile (`.doom_chrome_profile`, CDP port `9222`) — never downloads Chromium.
+- `browser`: Defaults to the **actual Windows default browser** from the registry (`doom/browser_window.py`) via UIA + shortcuts (reusing existing windows & logins). Playwright/CDP (`.doom_chrome_profile`, port `9222`) is used only when deep DOM automation is needed.
+
+## Task Memory & Lessons (`TASK_MEMORY.md`)
+- `data/task_memory.db` (git-ignored) stores parameterized verified workflow recipes (`task_recipes`), separate state snapshots (`state_cache`), and generalized lessons learned from explicit corrections (`lessons`).
+- Inspect or clear anytime: `"what have you learned"`, `"pin workflow <name>"`, `"forget task <name>"`, `"forget all tasks"`, `"show lessons"`, `"forget lesson <name>"`, `"forget all lessons"`.
+- Secrets, OTPs, tokens, and private message contents are blocked from storage; non-idempotent actions are never auto-replayed.
 
 ## Privacy & Safety Notice
 - **First-run notice**: When screen observation (`screenshot_observe`) or Computer Use is active, in-memory screenshots are sent **only** to the chosen provider (`GEMINI_API_KEY`). They are never saved to disk.
