@@ -1,8 +1,8 @@
 # DOOM Progress
 
 ## Status
-- **Done**: M1–M4, M1.5a, Pilot port, WebView2 HUD, Part 2, Part 3, Hands-free voice, Nemotron single-step fallback, generic name-based messaging, shared text pipeline, Double Shift hotkey, Universal Generality Architecture, live generality proofs (`d888f23`), Phase 0 (`147d961`), Phase 1 (`d600f4b`), and **Phase 2** (`doom/verifier.py` universal postcondition verifier, `make_failure()` integrated across `tools.py`, `universal_tools.py`, `browser_tools.py`, `spotify_skill.py`, `message_skill.py`, safe 1-retry guard in `agent.py` blocking non-idempotent retries; live `set_volume` read-back verified `467.0 ms`; `158 passed in 5.95s`).
-- **Now**: Phase 2 complete — waiting for approval to start Phase 3 (Persistent Task Memory & Execution Cache).
+- **Done**: M1–M4, M1.5a, Pilot port, WebView2 HUD, Part 2, Part 3, Hands-free voice, Nemotron single-step fallback, generic name-based messaging, shared text pipeline, Double Shift hotkey, Universal Generality Architecture, live generality proofs (`d888f23`), Phase 0 (`147d961`), Phase 1 (`d600f4b`), Phase 2 (`62214b4`), **Phase 4A** (`95a9831` — dynamic Windows default browser `BraveHTML`, UIA ordered tabs & window reuse), **Phase 3** (`022f4d4` — SQLite `data/task_memory.db` parameterized recipes, stale invalidation, privacy guard), and **Phase 4B** (`doom/browser_memory.py` live revalidation + replay bridge, `TASK_MEMORY.md` playbook).
+- **Now**: Combined Phase 4A + 3 + 4B complete — waiting for approval to start Phase 5 (Correction Learning, Lessons DB & Context Continuity).
 - **Next**: Owner manual checks (install Windows Hindi voice if spoken Hindi TTS is desired; wave smoothness; false triggers with music).
 - **Blockers**: `gemini-2.5-computer-use-preview-10-2025` returns `429 RESOURCE_EXHAUSTED` on free-tier `GEMINI_API_KEY`; no Hindi SAPI voice installed (`David` & `Zira` EN-US `409` only); no second chat app installed; `Media Player` (WinUI 3) exposes only title-bar buttons to UIA.
 
