@@ -18,6 +18,8 @@ from doom.intent import Intent
 NON_IDEMPOTENT_TOOLS = frozenset(
     {
         "send_message_by_name",
+        "power_action",
+        "speaker_delete",
         "memory_forget",
         "memory_forget_all",
         "close_app",

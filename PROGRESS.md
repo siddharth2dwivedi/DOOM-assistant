@@ -11,7 +11,8 @@
   - Phase 5 (`cea51b1`): `doom/lessons.py` EN/HI/Hinglish correction learning, SQLite `lessons` DB, `ConversationMemory` wired into `AgentLoop`
   - Phase 6 (`31ad365`): `doom/providers.py` schema/capabilities/circuit breakers/telemetry + `ModelRouter` wired into `AgentLoop`
   - Phase 7: `tests/test_master_suite.py`, updated `README.md`, `PHASE7_FINAL_REPORT.md`
-- **Now**: All Master Roadmap phases (0–7) complete!
+  - **Safe Power Actions + Speaker-ID Interface**: `doom/power_tools.py` (`shutdown`, `restart`, `sleep`, `hibernate`, `lock`, `sign_out`, `power_abort` via `shutdown.exe /a`, unsaved-work warning, always `IRREVERSIBLE`, `shell=False`), `doom/speaker_id.py` (embedding-only `data/voiceprint.npz`, no raw audio/cloud, disabled pending ONNX model download approval), `217 passed in 10.56s`, real `shutdown /s /t 30` → `shutdown /a` abort verified.
+- **Now**: All Master Roadmap phases (0–7) + safe power actions complete!
 - **Next**: Owner manual checks (optional Windows Hindi speech pack, wave smoothness, false triggers with music, echo cooldown) & push to GitHub when ready.
 - **Blockers**: `gemini-2.5-computer-use-preview-10-2025` returns `429 RESOURCE_EXHAUSTED` on free-tier `GEMINI_API_KEY`; no Hindi SAPI voice installed (`David` & `Zira` EN-US `409` only); no second chat app installed; `Media Player` (WinUI 3) exposes only title-bar buttons to UIA.
 

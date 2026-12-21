@@ -91,6 +91,12 @@ def match_fast_path(
         return "spotify_play", {"query": query, "kind": kind}
 
     low = cleaned.lower()
+    if low in {"ruko", "cancel shutdown", "abort shutdown", "stop shutdown", "cancel restart"}:
+        return "power_abort", {}
+    if low in {"enroll my voice", "enroll voice"}:
+        return "speaker_enroll", {}
+    if low in {"delete my voiceprint", "delete voiceprint", "remove my voiceprint"}:
+        return "speaker_delete", {}
     if low in {"show lessons", "what lessons have you learned", "list lessons"}:
         return "lessons_list", {}
     if low in {"forget all lessons", "clear all lessons"}:

@@ -21,6 +21,8 @@ from doom.mcp_client import register_mcp_servers
 from doom.memory import MemoryStore, register_memory_tools
 from doom.message_skill import register_message_skill
 from doom.plugins import load_enabled_plugins
+from doom.power_tools import execute_power_abort, register_power_tools
+from doom.speaker_id import SpeakerVerifier
 from doom.spotify_skill import register_spotify_skill
 from doom.task_memory import TaskMemoryStore, register_task_memory_tools
 from doom.tools import register_default_tools
@@ -56,6 +58,13 @@ def build_runtime() -> tuple[DoomConfig, DoomBrain, ToolRegistry, KillSwitch, Co
     register_task_memory_tools(registry, task_memory)
     lessons_store = LessonsStore()
     register_lessons_tools(registry, lessons_store)
+    sp_cfg = dict(config.raw.get("speaker_verification") or {})
+    speaker_verifier = SpeakerVerifier(
+        enabled=bool(sp_cfg.get("enabled", False)),
+        threshold=float(sp_cfg.get("threshold", 0.72)),
+    )
+    register_power_tools(registry, config, gate, kill_switch, action_logger, speaker_verifier=speaker_verifier)
+    kill_switch.register_callback(lambda: execute_power_abort())
     register_message_skill(registry, config, gate, memory_store)
     register_browser_window_tools(registry, config, gate)
     browser_session = register_browser_tools(registry, config, gate)

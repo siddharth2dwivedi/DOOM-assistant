@@ -77,6 +77,30 @@ confirm_rules:
     - "shift+delete"
   confirm_close_only_if_unsaved: true
 
+# Safe allowlisted power actions (always IRREVERSIBLE behind confirmation gate)
+power_actions:
+  allowed_kinds:
+    - shutdown
+    - restart
+    - sleep
+    - hibernate
+    - lock
+    - sign_out
+  countdown_seconds: 10
+  light_flow_kinds:
+    - lock
+    - sleep
+
+# Optional local-only speaker verification (no torch, no cloud upload, embedding only)
+speaker_verification:
+  enabled: false  # Keep disabled until ONNX speaker-ID model download is approved
+  model_path: "models/speaker_embedding.onnx"
+  voiceprint_path: "data/voiceprint.npz"
+  threshold: 0.72
+  enrollment_phrases: 3
+  required_categories:
+    - power_action
+
 hotkeys:
   push_to_talk: "<ctrl>+<alt>+<space>"
   kill_switch: "<ctrl>+<alt>+<esc>"
@@ -193,6 +217,11 @@ allowlist:
   - browser_click
   - browser_type
   - browser_read_page
+  # Safe power actions & optional speaker verification
+  - power_action
+  - power_abort
+  - speaker_enroll
+  - speaker_delete
   # Part 5: Lessons learned from corrections
   - lessons_list
   - lessons_forget
@@ -245,6 +274,10 @@ permissions:
   browser_navigate: REVERSIBLE
   browser_click: REVERSIBLE
   browser_type: REVERSIBLE
+  power_action: IRREVERSIBLE
+  power_abort: READ
+  speaker_enroll: REVERSIBLE
+  speaker_delete: IRREVERSIBLE
   lessons_list: READ
   lessons_forget: REVERSIBLE
   lessons_forget_all: IRREVERSIBLE
