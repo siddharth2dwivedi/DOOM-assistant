@@ -26,6 +26,51 @@ DEFAULT_MODEL_PATH = (
 )
 
 
+def extract_fbank_80(audio_f32: np.ndarray, sample_rate: int = 16000) -> np.ndarray:
+    """Compute mean-normalized 80-bin log-Mel filterbank features (1, T, 80) in pure NumPy.
+
+    Matches CAM++ / WeSpeaker 16 kHz ONNX models (25 ms window, 10 ms hop, 512 FFT)
+    without adding torch, torchaudio, or librosa.
+    """
+    sig = np.asarray(audio_f32, dtype=np.float32).reshape(-1)
+    if sig.size < 400:
+        sig = np.pad(sig, (0, 400 - sig.size))
+    # Pre-emphasis
+    sig = np.append(sig[0], sig[1:] - 0.97 * sig[:-1])
+    frame_len = int(0.025 * sample_rate)  # 400 @ 16 kHz
+    frame_step = int(0.010 * sample_rate)  # 160 @ 16 kHz
+    n_fft = 512
+    n_mels = 80
+
+    num_frames = 1 + max(0, (sig.size - frame_len) // frame_step)
+    frames = np.empty((num_frames, frame_len), dtype=np.float32)
+    win = np.hanning(frame_len).astype(np.float32)
+    for i in range(num_frames):
+        s = i * frame_step
+        frames[i] = sig[s : s + frame_len] * win
+
+    mag = np.abs(np.fft.rfft(frames, n=n_fft)) ** 2
+    # Mel filterbank (20 Hz .. 7600 Hz)
+    low_mel = 2595.0 * np.log10(1.0 + 20.0 / 700.0)
+    high_mel = 2595.0 * np.log10(1.0 + min(7600.0, sample_rate / 2.0) / 700.0)
+    mel_pts = np.linspace(low_mel, high_mel, n_mels + 2)
+    hz_pts = 700.0 * (10.0 ** (mel_pts / 2595.0) - 1.0)
+    bins = np.floor((n_fft + 1) * hz_pts / sample_rate).astype(int)
+    fbank = np.zeros((n_mels, n_fft // 2 + 1), dtype=np.float32)
+    for m in range(1, n_mels + 1):
+        fl, fc, fr = bins[m - 1], bins[m], bins[m + 1]
+        if fc > fl:
+            fbank[m - 1, fl:fc] = (np.arange(fl, fc) - fl) / (fc - fl)
+        if fr > fc:
+            fbank[m - 1, fc:fr] = (fr - np.arange(fc, fr)) / (fr - fc)
+
+    mel_spec = np.dot(mag, fbank.T)
+    log_mel = np.log(np.maximum(mel_spec, 1e-10)).astype(np.float32)
+    # CMVN (per-utterance mean subtraction)
+    log_mel -= np.mean(log_mel, axis=0, keepdims=True)
+    return log_mel[np.newaxis, :, :]
+
+
 def cosine_similarity(a: np.ndarray, b: np.ndarray) -> float:
     """Compute cosine similarity between two 1D embedding vectors."""
     va = np.asarray(a, dtype=np.float32).reshape(-1)
@@ -89,8 +134,13 @@ class SpeakerVerifier:
 
         if self._session is None:
             self._session = ort.InferenceSession(str(self.model_path), providers=["CPUExecutionProvider"])
-        inp = np.asarray(audio_f32, dtype=np.float32).reshape(1, -1)
-        input_name = self._session.get_inputs()[0].name
+        inp_meta = self._session.get_inputs()[0]
+        input_name = inp_meta.name
+        shape = list(inp_meta.shape or [])
+        if len(shape) == 3 and shape[2] == 80:
+            inp = extract_fbank_80(audio_f32, sample_rate)
+        else:
+            inp = np.asarray(audio_f32, dtype=np.float32).reshape(1, -1)
         out = self._session.run(None, {input_name: inp})[0]
         vec = np.asarray(out, dtype=np.float32).reshape(-1)
         norm = float(np.linalg.norm(vec))
