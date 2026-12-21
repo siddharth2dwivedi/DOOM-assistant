@@ -65,6 +65,7 @@ def build_runtime() -> tuple[DoomConfig, DoomBrain, ToolRegistry, KillSwitch, Co
         latency_logger=latency_logger,
         memory_store=memory_store,
         conversation=conversation,
+        apps_index=apps_index,
     )
     kill_switch.register_callback(brain.close)
     return config, brain, registry, kill_switch, gate, latency_logger

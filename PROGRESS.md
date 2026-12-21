@@ -1,8 +1,8 @@
 # DOOM Progress
 
 ## Status
-- **Done**: M1–M4, M1.5a, Pilot port, WebView2 HUD, Part 2, Part 3, Hands-free voice, Nemotron single-step fallback, generic name-based messaging, shared text pipeline, Double Shift hotkey, Universal Generality Architecture, live generality proofs (`d888f23`), pushed to GitHub (`origin/main`), and **Phase 0** (12 permanent principles in `AGENTS.md`, `111 passed in 3.90s` baseline, cold latency table, real Windows default browser `BraveHTML` vs Playwright/CDP investigation in `PHASE0_REPORT.md`).
-- **Now**: Phase 0 complete — waiting for approval to start Phase 1 (Structured Intent, Hard Constraints & Platform Enforcement).
+- **Done**: M1–M4, M1.5a, Pilot port, WebView2 HUD, Part 2, Part 3, Hands-free voice, Nemotron single-step fallback, generic name-based messaging, shared text pipeline, Double Shift hotkey, Universal Generality Architecture, live generality proofs (`d888f23`), Phase 0 (`147d961`), and **Phase 1** (structured `Intent` in `doom/intent.py`, provider-independent `validate_plan`/`validate_step` in `doom/constraints.py`, preference hierarchy, explicit platform/browser/container/order/count enforcement, `AppsIndex` fast-path + `"what time is it"` fix from `12390.6 ms` → `32.05 ms`; `138 passed in 6.60s`).
+- **Now**: Phase 1 complete — waiting for approval to start Phase 2 (Universal Postcondition Verifier & Standard Failure Format).
 - **Next**: Owner manual checks (install Windows Hindi voice if spoken Hindi TTS is desired; wave smoothness; false triggers with music).
 - **Blockers**: `gemini-2.5-computer-use-preview-10-2025` returns `429 RESOURCE_EXHAUSTED` on free-tier `GEMINI_API_KEY`; no Hindi SAPI voice installed (`David` & `Zira` EN-US `409` only); no second chat app installed; `Media Player` (WinUI 3) exposes only title-bar buttons to UIA.
 

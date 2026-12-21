@@ -6,8 +6,10 @@ import time
 from typing import Any, Callable
 
 from doom.config import DoomConfig
+from doom.constraints import validate_step
 from doom.conversation import ConversationMemory
 from doom.fast_path import match_fast_path
+from doom.intent import extract_intent
 from doom.killswitch import KillSwitch
 from doom.logger import LatencyLogger
 from doom.registry import ToolRegistry
@@ -70,6 +72,7 @@ class DoomBrain:
         event_bus: Any | None = None,
         memory_store: Any | None = None,
         conversation: ConversationMemory | None = None,
+        apps_index: Any | None = None,
     ) -> None:
         self.config = config
         self.registry = registry
@@ -77,6 +80,7 @@ class DoomBrain:
         self.latency_logger = latency_logger or LatencyLogger()
         self._event_bus = event_bus
         self._memory_store = memory_store
+        self._apps_index = apps_index
         max_turns = int((config.raw.get("conversation") or {}).get("max_turns", 10))
         self.conversation = conversation or ConversationMemory(max_turns=max_turns)
         self._client: Any | None = None
@@ -116,10 +120,36 @@ class DoomBrain:
         if any(p in low for p in ("what did you say before", "what did you just say", "repeat what you said", "repeat that", "tumne pehle kya kaha", "pehle kya bola")):
             return self.conversation.last_reply()
 
+        # Phase 1: Parse structured intent & check for internal constraint conflicts
+        prefs = self.config.raw.get("preferences") or {}
+        intent = extract_intent(
+            user_text,
+            known_apps=self.config.apps.keys(),
+            known_browsers=prefs.get("known_browsers"),
+            known_platforms=prefs.get("known_platforms"),
+        )
+        if intent.has_conflicts():
+            reply = " ".join(intent.conflicts)
+            self.conversation.add(user_text, reply)
+            return reply
+
+        confirmed_music = str(prefs.get("music_platform") or "")
+
         # Tier 0: Local offline fast path (no Gemini call, < 2s)
-        fast = match_fast_path(user_text, self.config.apps)
+        fast = match_fast_path(
+            user_text,
+            self.config.apps,
+            apps_index=self._apps_index,
+            confirmed_music_platform=confirmed_music,
+            intent=intent,
+        )
         if fast is not None:
             tool_name, args = fast
+            check = validate_step(intent, tool_name, args, provider="local")
+            if not check.ok:
+                reply = f"Stopped: {check.summary()}"
+                self.conversation.add(user_text, reply)
+                return reply
             t0 = time.perf_counter()
             result = self.registry.dispatch(tool_name, args)
             stages["tool"] = (time.perf_counter() - t0) * 1000.0
@@ -146,6 +176,6 @@ class DoomBrain:
             event_bus=self._event_bus,
             memory_store=self._memory_store,
         )
-        reply = agent.run(user_text)
+        reply = agent.run(user_text, intent=intent)
         self.conversation.add(user_text, reply)
         return reply

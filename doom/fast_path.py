@@ -11,13 +11,26 @@ _VOLUME_RE = re.compile(r"^(?:set\s+)?volume(?:\s+to)?\s+(\d{1,3})\s*%?$", re.IG
 _MUTE_RE = re.compile(r"^mute(?:\s+audio|\s+sound)?$", re.IGNORECASE)
 _UNMUTE_RE = re.compile(r"^unmute(?:\s+audio|\s+sound)?$", re.IGNORECASE)
 _PLAY_PAUSE_RE = re.compile(r"^(?:play|pause|play\s+pause|media\s+play\s+pause)$", re.IGNORECASE)
-_TIME_RE = re.compile(r"^(?:what(?:'s| is)\s+the\s+time|tell\s+time|time)$", re.IGNORECASE)
+_TIME_RE = re.compile(
+    r"^(?:what(?:'s|\s+is)\s+the\s+time|what\s+time\s+is\s+it(?:\s+right\s+now)?|tell\s+time|time(?:\s+right\s+now)?)\??$",
+    re.IGNORECASE,
+)
 _UNDO_RE = re.compile(r"^(?:undo|undo\s+last|revert)$", re.IGNORECASE)
 _SUMMARY_RE = re.compile(r"^what\s+did\s+you\s+do\s+today\??$", re.IGNORECASE)
 
 
-def match_fast_path(text: str, known_apps: dict[str, list[str]]) -> tuple[str, dict[str, Any]] | None:
-    """Return (tool_name, args) if text matches a local rule, else None."""
+def match_fast_path(
+    text: str,
+    known_apps: dict[str, list[str]],
+    *,
+    apps_index: Any | None = None,
+    confirmed_music_platform: str | None = None,
+    intent: Any | None = None,
+) -> tuple[str, dict[str, Any]] | None:
+    """Return (tool_name, args) if text matches a local rule, else None.
+
+    Respects explicit platform constraints so Spotify never overrides another platform.
+    """
     cleaned = " ".join(text.strip().split())
     if not cleaned:
         return None
@@ -49,12 +62,32 @@ def match_fast_path(text: str, known_apps: dict[str, list[str]]) -> tuple[str, d
         app_name = m.group(1).strip().lower()
         if app_name in known_apps:
             return "open_app", {"app_name": app_name}
+        # Allow indexed Start Menu apps on the fast path without burning a Gemini call.
+        if apps_index is not None:
+            res, app = apps_index.resolve(app_name)
+            if res.status == "unique" and app is not None:
+                return "open_app", {"app_name": app.name}
 
+    from doom.intent import extract_intent, resolve_with_hierarchy
     from doom.spotify_skill import parse_playback_request
 
     playback = parse_playback_request(cleaned)
     if playback is not None:
         query, kind = playback
+        parsed_intent = intent or extract_intent(cleaned)
+        explicit_plat = getattr(parsed_intent, "explicit_platform", None)
+        # Apply preference hierarchy: explicit > confirmed preference > (legacy default only if caller passed None)
+        if explicit_plat is not None:
+            if "spotify" not in explicit_plat.lower():
+                return None
+            chosen_plat = explicit_plat
+        elif confirmed_music_platform is not None:
+            chosen_plat, _src = resolve_with_hierarchy(
+                explicit=None,
+                confirmed_preference=confirmed_music_platform,
+            )
+            if not chosen_plat or "spotify" not in chosen_plat.lower():
+                return None
         return "spotify_play", {"query": query, "kind": kind}
 
     low = cleaned.lower()

@@ -27,6 +27,29 @@ relation_aliases:
   brother: ["bhai", "bro", "bhaiya"]
   sister: ["didi", "sis", "behen"]
 
+# Confirmed user defaults (editable; explicit instructions ALWAYS override these)
+preferences:
+  music_platform: ""   # Leave empty to ask when unspecified, or set e.g. "spotify"
+  browser: ""          # Leave empty to use actual Windows default browser from registry
+  known_browsers:
+    - chrome
+    - edge
+    - brave
+    - firefox
+    - opera
+    - vivaldi
+  known_platforms:
+    - spotify
+    - youtube
+    - youtube music
+    - apple music
+    - vlc
+    - whatsapp
+    - telegram
+    - slack
+    - discord
+    - teams
+
 # Config-driven confirmation rules (NO confirmation for ordinary reversible actions)
 # Decided by action category across all tools, plugins, and MCP tools:
 confirm_rules:

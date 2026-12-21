@@ -17,6 +17,8 @@ from typing import Any, Callable
 
 from doom.brain import call_with_429_backoff
 from doom.config import DoomConfig
+from doom.constraints import validate_step
+from doom.intent import Intent, extract_intent
 from doom.killswitch import KillSwitch
 from doom.logger import LatencyLogger
 from doom.registry import ToolRegistry
@@ -211,8 +213,8 @@ class AgentLoop:
                 raise
         raise last_exc or RuntimeError("All NVIDIA fallback models failed.")
 
-    def run(self, goal: str) -> str:
-        """Run the observe-plan-act-verify loop with Esc-twice/mouse stop and screenshot cap."""
+    def run(self, goal: str, *, intent: Intent | None = None) -> str:
+        """Run the observe-plan-act-verify loop with hard-constraint validation and stop guards."""
         t_start = time.perf_counter()
         max_steps = self.config.agent_max_steps
         max_reqs = self.config.agent_max_gemini_requests
@@ -221,6 +223,17 @@ class AgentLoop:
         history: list[dict[str, Any]] = []
         last_failure_sig: str | None = None
         same_failure_count = 0
+        constraint_violations = 0
+
+        prefs = self.config.raw.get("preferences") or {}
+        active_intent = intent or extract_intent(
+            goal,
+            known_apps=self.config.apps.keys(),
+            known_browsers=prefs.get("known_browsers"),
+            known_platforms=prefs.get("known_platforms"),
+        )
+        if active_intent.has_conflicts():
+            return " ".join(active_intent.conflicts)
 
         watcher = StopWatcher()
         watcher.start()
@@ -269,6 +282,26 @@ class AgentLoop:
                 args = dict(decision.get("args") or {})
                 if not tool_name:
                     return "I am stuck and need one short clarification."
+
+                # Phase 1: Validate every planned step regardless of provider (Gemini/Nemotron/mock).
+                provider_name = str(decision.get("provider") or ("custom" if self._planner_fn else "gemini"))
+                check = validate_step(active_intent, tool_name, args, provider=provider_name)
+                if not check.ok:
+                    constraint_violations += 1
+                    reason = check.summary()
+                    history.append(
+                        {
+                            "step": step_num,
+                            "tool": tool_name,
+                            "args": args,
+                            "ok": False,
+                            "step_failed": "constraint_violation",
+                            "data": f"REJECTED ({provider_name}): {reason}. Replan respecting all explicit constraints.",
+                        }
+                    )
+                    if constraint_violations >= 2:
+                        return f"Could not satisfy your explicit constraint ({provider_name}): {reason}"
+                    continue
 
                 # Enforce max 8 screenshots per command (last resort for unnamed icons).
                 if tool_name == "screenshot_observe":
