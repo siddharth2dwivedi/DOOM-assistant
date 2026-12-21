@@ -13,6 +13,7 @@ from doom.permissions import ConfirmationGate
 from doom.registry import ToolRegistry
 from doom.apps_index import AppsIndex
 from doom.browser_tools import register_browser_tools
+from doom.browser_window import register_browser_window_tools
 from doom.context_tools import register_context_tools
 from doom.conversation import ConversationMemory
 from doom.mcp_client import register_mcp_servers
@@ -50,6 +51,7 @@ def build_runtime() -> tuple[DoomConfig, DoomBrain, ToolRegistry, KillSwitch, Co
     memory_store = MemoryStore()
     register_memory_tools(registry, memory_store)
     register_message_skill(registry, config, gate, memory_store)
+    register_browser_window_tools(registry, config, gate)
     browser_session = register_browser_tools(registry, config, gate)
     kill_switch.register_callback(browser_session.close)
 

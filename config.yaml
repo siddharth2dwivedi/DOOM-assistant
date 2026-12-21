@@ -183,7 +183,12 @@ allowlist:
   - spotify_play
   - send_message_by_name
   - screenshot_observe
-  # Universal browser tools (Playwright via dedicated Chrome CDP profile)
+  # Universal browser tools (default browser UIA/shortcuts + Playwright CDP fallback)
+  - browser_list_tabs
+  - browser_open_tabs
+  - browser_switch_tab
+  - browser_close_tab
+  - browser_tab_action
   - browser_navigate
   - browser_click
   - browser_type
@@ -223,6 +228,11 @@ permissions:
   press_keys: REVERSIBLE
   click_element: REVERSIBLE
   close_app: REVERSIBLE
+  browser_list_tabs: READ
+  browser_open_tabs: REVERSIBLE
+  browser_switch_tab: REVERSIBLE
+  browser_close_tab: REVERSIBLE
+  browser_tab_action: REVERSIBLE
   browser_navigate: REVERSIBLE
   browser_click: REVERSIBLE
   browser_type: REVERSIBLE
