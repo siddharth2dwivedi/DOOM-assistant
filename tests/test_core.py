@@ -263,9 +263,13 @@ def test_open_app_uri_scheme_allowlist(tmp_path: Path) -> None:
     reg = ToolRegistry(custom_cfg.allowlist, custom_cfg.permissions, logger, gate, kill_switch)
     register_default_tools(reg, custom_cfg, logger, undo_stack, undo_file=undo_file)
 
-    with patch("doom.tools.os.startfile") as mock_start:
+    with patch("doom.tools.os.startfile") as mock_start, patch(
+        "doom.universal_tools._find_window",
+        return_value={"hwnd": 123, "title": "Spotify", "pid": 999},
+    ):
         ok = reg.dispatch("open_app", {"app_name": "spotify"})
         assert ok["ok"] is True
+        assert ok["verified"] is True
         mock_start.assert_called_once_with("spotify:")
 
         blocked = reg.dispatch("open_app", {"app_name": "baduri"})

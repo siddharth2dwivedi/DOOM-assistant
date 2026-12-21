@@ -22,6 +22,7 @@ from typing import Any
 from urllib.parse import quote
 
 from doom.config import DoomConfig
+from doom.failure import make_failure
 from doom.registry import ToolRegistry
 from doom.universal_tools import _find_window, _find_window_by_process, _smtc_list_sessions_async
 
@@ -255,14 +256,18 @@ def play_on_spotify(config: DoomConfig, query: str, kind: str = "top") -> dict[s
         time.sleep(0.25)
 
     if _find_spotify_window() is None:
-        return {"ok": False, "error": "Spotify window did not open in time."}
+        return make_failure("open_spotify", "Spotify window did not open in time.", "Verify Spotify is installed and allowed.")
 
     # Give Spotify SPA time to load search results for the query.
     time.sleep(2.0 if not was_open else 1.5)
 
     clicked = _click_play_in_spotify(cleaned_query, kind)
     if not clicked:
-        return {"ok": False, "error": f"Could not find a playable result for '{cleaned_query}' in Spotify."}
+        return make_failure(
+            "click_play",
+            f"Could not find a playable result for '{cleaned_query}' in Spotify.",
+            "Try a shorter query or specify song/playlist/artist.",
+        )
 
     # Poll SMTC to verify playback actually started (PLAYING).
     verify_deadline = time.monotonic() + 4.0
@@ -273,6 +278,8 @@ def play_on_spotify(config: DoomConfig, query: str, kind: str = "top") -> dict[s
             if info.get("title") and (info.get("title") != prev_title or not _is_playing_status((prev_info or {}).get("status"))):
                 return {
                     "ok": True,
+                    "verified": True,
+                    "verification_evidence": f"SMTC status PLAYING for '{info['title']}'.",
                     "title": info["title"],
                     "query": cleaned_query,
                     "kind": kind,
@@ -286,19 +293,29 @@ def play_on_spotify(config: DoomConfig, query: str, kind: str = "top") -> dict[s
         if not was_playing or (info.get("title") and info.get("title") != prev_title):
             return {
                 "ok": True,
+                "verified": True,
+                "verification_evidence": f"SMTC status PLAYING for '{info.get('title') or cleaned_query}'.",
                 "title": info.get("title", ""),
                 "query": cleaned_query,
                 "kind": kind,
                 "message": f"Playing {info.get('title') or cleaned_query}.",
             }
         return {
-            "ok": False,
-            "error": f"Spotify stayed on '{info.get('title')}' instead of playing '{cleaned_query}'.",
+            **make_failure(
+                "verify_playback",
+                f"Spotify stayed on '{info.get('title')}' instead of playing '{cleaned_query}'.",
+                "Retry or check whether the track is available.",
+            ),
+            "verified": False,
             "last_session": info,
         }
     return {
-        "ok": False,
-        "error": f"Spotify did not start playing '{cleaned_query}'.",
+        **make_failure(
+            "verify_playback",
+            f"Spotify did not start playing '{cleaned_query}'.",
+            "Check Spotify UI visibility and active audio output.",
+        ),
+        "verified": False,
         "last_session": info,
     }
 

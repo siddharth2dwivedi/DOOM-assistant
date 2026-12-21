@@ -17,6 +17,7 @@ from typing import Any
 from urllib.parse import urlparse
 
 from doom.config import DoomConfig
+from doom.failure import make_failure
 from doom.permissions import ConfirmationGate
 from doom.registry import ToolRegistry
 from doom.safety import is_sensitive_screen, needs_confirmation_for_label
@@ -107,14 +108,35 @@ def register_browser_tools(
     def browser_navigate(url: str) -> dict[str, Any]:
         cleaned = (url or "").strip()
         if not _is_https(cleaned):
-            return {"ok": False, "error": "Only https:// URLs are allowed."}
+            return make_failure("validate_url", "Only https:// URLs are allowed.", "Provide an https:// URL.")
         page = session.get_page()
         page.goto(cleaned, wait_until="domcontentloaded", timeout=15000)
         title = page.title() or ""
-        sensitive, reason = is_sensitive_screen(title, page.url)
+        actual_url = page.url or ""
+        sensitive, reason = is_sensitive_screen(title, actual_url)
         if sensitive:
-            return {"ok": False, "error": reason, "sensitive_stop": True}
-        return {"ok": True, "url": page.url, "title": title[:80], "message": f"Opened {title[:50] or cleaned}."}
+            return {**make_failure("sensitive_screen", reason), "sensitive_stop": True}
+        expected_host = urlparse(cleaned).netloc.lower().removeprefix("www.")
+        actual_host = urlparse(actual_url).netloc.lower().removeprefix("www.")
+        url_ok = bool(expected_host and expected_host in actual_host)
+        if not url_ok:
+            return {
+                **make_failure(
+                    "verify_navigation",
+                    f"Expected host '{expected_host}', but active tab is at '{actual_url}'.",
+                    "Check for redirects or network issues.",
+                ),
+                "verified": False,
+                "url": actual_url,
+            }
+        return {
+            "ok": True,
+            "verified": True,
+            "verification_evidence": f"Active tab URL '{actual_url}' matches host '{expected_host}'.",
+            "url": actual_url,
+            "title": title[:80],
+            "message": f"Opened {title[:50] or cleaned}.",
+        }
 
     def browser_read_page() -> dict[str, Any]:
         page = session.get_page()
@@ -154,6 +176,8 @@ def register_browser_tools(
             approved = confirmation_gate.request("browser_click", {"page": title[:50], "target": label, "reason": f"Matches '{kw}'"})
             if not approved:
                 return {"ok": False, "error": "Action cancelled by user confirmation gate."}
+        before_url = page.url or ""
+        before_title = title
         # Try accessible text / role match generically.
         for locator in (
             page.get_by_role("button", name=label, exact=False).first,
@@ -163,10 +187,27 @@ def register_browser_tools(
             try:
                 if locator.count() > 0:
                     locator.click(timeout=5000)
-                    return {"ok": True, "message": f"Clicked '{label}'."}
+                    time.sleep(0.25)
+                    after_url = page.url or ""
+                    after_title = page.title() or ""
+                    changed = (after_url != before_url) or (after_title != before_title)
+                    return {
+                        "ok": True,
+                        "verified": True if changed else None,
+                        "verification_evidence": (
+                            f"Page changed from '{before_url}' to '{after_url}'."
+                            if changed
+                            else "Clicked element, but URL and title did not change (unverified)."
+                        ),
+                        "message": f"Clicked '{label}'.",
+                    }
             except Exception:
                 continue
-        return {"ok": False, "error": f"Could not find clickable element matching '{label}'."}
+        return make_failure(
+            "find_element",
+            f"Could not find clickable element matching '{label}'.",
+            "Call browser_read_page to inspect available visible labels.",
+        )
 
     def browser_type(target_label: str, text: str, press_enter: bool = False) -> dict[str, Any]:
         page = session.get_page()

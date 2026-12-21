@@ -13,6 +13,7 @@ from typing import Any
 from urllib.parse import quote_plus, urlparse
 
 from doom.config import DoomConfig
+from doom.failure import make_failure
 from doom.logger import ActionLogger
 from doom.registry import ToolRegistry
 from doom.undo import UndoStack
@@ -67,6 +68,9 @@ def create_tools(
     persisted_undo_path = undo_file or DEFAULT_UNDO_FILE
 
     def open_app(app_name: str) -> dict[str, Any]:
+        import time as _t
+        from doom.universal_tools import _find_window, _find_window_by_process
+
         key = app_name.strip().lower()
         cmd = config.apps.get(key)
         if cmd:
@@ -75,29 +79,81 @@ def create_tools(
             if target.endswith(":"):
                 scheme = target[:-1].strip().lower()
                 if scheme not in config.allowed_uri_schemes:
-                    return {"ok": False, "step_failed": "uri_allowlist", "reason": f"URI scheme '{scheme}:' is not allowed.", "error": f"URI scheme '{scheme}:' is not allowed in config.yaml."}
+                    return make_failure(
+                        "uri_allowlist",
+                        f"URI scheme '{scheme}:' is not allowed in config.yaml.",
+                        "Add the scheme to allowed_uri_schemes in config.yaml if trusted.",
+                    )
                 os.startfile(target)  # type: ignore[attr-defined]
             else:
                 subprocess.Popen(cmd, shell=False)
-            return {"ok": True, "message": f"Opened {key}."}
+
+            # Postcondition verification: confirm a window or process exists (bounded wait)
+            exe_hint = Path(target).stem if not target.endswith(":") else key
+            matched = None
+            deadline = _t.monotonic() + 2.5
+            while _t.monotonic() < deadline:
+                matched = _find_window(key) or _find_window_by_process(exe_hint)
+                if matched:
+                    break
+                _t.sleep(0.15)
+            if matched:
+                return {
+                    "ok": True,
+                    "verified": True,
+                    "verification_evidence": f"Window '{matched['title'][:60]}' (pid={matched['pid']}) exists.",
+                    "message": f"Opened {key}.",
+                }
+            return {
+                "ok": False,
+                "verified": False,
+                **make_failure(
+                    "verify_launch",
+                    f"Launched {key}, but no visible window or process appeared within 2.5s.",
+                    "Check if the app is slow to start or minimized to the system tray.",
+                ),
+            }
 
         # Universal fallback: resolve against indexed Start Menu apps (no per-app config needed).
         if apps_index is not None:
             res, app = apps_index.resolve(app_name)
             if res.status == "unique" and app is not None:
-                return apps_index.launch(app)
+                launch_res = apps_index.launch(app)
+                if launch_res.get("ok"):
+                    matched = None
+                    deadline = _t.monotonic() + 2.5
+                    while _t.monotonic() < deadline:
+                        matched = _find_window(app.name) or _find_window(key)
+                        if matched:
+                            break
+                        _t.sleep(0.15)
+                    launch_res["verified"] = bool(matched)
+                    launch_res["verification_evidence"] = (
+                        f"Window '{matched['title'][:60]}' exists."
+                        if matched
+                        else "Window not yet visible within 2.5s."
+                    )
+                    if not matched:
+                        launch_res["ok"] = False
+                        launch_res.update(
+                            make_failure(
+                                "verify_launch",
+                                f"Launched '{app.name}', but could not verify its window within 2.5s.",
+                                "Wait a moment or check Task Manager.",
+                            )
+                        )
+                return launch_res
             if res.status == "ambiguous":
                 return {
-                    "ok": False,
-                    "step_failed": "resolve_app",
-                    "reason": res.message(),
-                    "error": res.message(),
+                    **make_failure("resolve_app", res.message(), "Clarify which application you meant."),
                     "ambiguous": True,
                 }
         return {
-            "ok": False,
-            "step_failed": "resolve_app",
-            "reason": f"I don't know the app '{app_name}'.",
+            **make_failure(
+                "resolve_app",
+                f"I don't know the app '{app_name}'.",
+                "Check the name or add an alias in config.yaml.",
+            ),
             "error": f"I don't know the app '{app_name}'. Add it in config.yaml.",
         }
 
@@ -121,6 +177,8 @@ def create_tools(
         vol = _get_volume_interface()
         prev = round(vol.GetMasterVolumeLevelScalar() * 100)
         vol.SetMasterVolumeLevelScalar(clamped / 100.0, None)
+        actual = round(vol.GetMasterVolumeLevelScalar() * 100)
+        verified = abs(actual - clamped) <= 2
 
         def _restore() -> str:
             iface = _get_volume_interface()
@@ -129,7 +187,24 @@ def create_tools(
 
         undo_stack.push("set_volume", f"volume {prev}%", _restore)
         _save_persisted_undo(persisted_undo_path, "volume", prev)
-        return {"ok": True, "message": f"Volume set to {clamped}%.", "previous_volume": prev}
+        if not verified:
+            return {
+                **make_failure(
+                    "verify_volume",
+                    f"Requested volume {clamped}%, but system reports {actual}%.",
+                    "Check if an audio driver or device lock is blocking volume changes.",
+                ),
+                "verified": False,
+                "previous_volume": prev,
+                "actual_volume": actual,
+            }
+        return {
+            "ok": True,
+            "verified": True,
+            "verification_evidence": f"System volume read back as {actual}% (target {clamped}%).",
+            "message": f"Volume set to {actual}%.",
+            "previous_volume": prev,
+        }
 
     def mute(state: bool | None = None) -> dict[str, Any]:
         vol = _get_volume_interface()

@@ -21,6 +21,7 @@ import time
 from typing import Any
 
 from doom.config import DoomConfig
+from doom.failure import make_failure
 from doom.permissions import ConfirmationGate
 from doom.registry import ToolRegistry
 from doom.safety import is_sensitive_screen
@@ -169,7 +170,11 @@ def _send_via_uia(
         search_box = first_edit
 
     if search_box is None:
-        return {"ok": False, "step_failed": "search_box_not_found", "error": f"Could not find the search box in {app_label}."}
+        return make_failure(
+            "search_box_not_found",
+            f"Could not find the search box in {app_label}.",
+            f"Ensure {app_label} is loaded and visible.",
+        )
 
     try:
         search_box.click_input()
@@ -237,15 +242,27 @@ def _send_via_uia(
 
     status, matches = pick_chat_match(recipient, candidates)
     if status == "none":
-        return {"ok": False, "step_failed": "no_match", "error": f"I couldn't find {recipient} in {app_label}."}
+        return make_failure(
+            "no_match",
+            f"I couldn't find {recipient} in {app_label}.",
+            "Check the exact contact name or store a memory alias.",
+        )
     if status == "ambiguous":
         options = " or ".join(matches[:2])
-        return {"ok": False, "step_failed": "ambiguous_match", "error": f"{options}?", "ambiguous": True, "matches": matches}
+        return {
+            **make_failure("ambiguous_match", f"{options}?", "Specify which contact you meant."),
+            "ambiguous": True,
+            "matches": matches,
+        }
 
     chosen = matches[0]
     clicked_ok, click_method = activate_element(cand_elems[chosen], retries=1)
     if not clicked_ok:
-        return {"ok": False, "step_failed": "click_failed", "error": f"Found '{chosen}' in {app_label}, but could not open the chat ({click_method})."}
+        return make_failure(
+            "click_failed",
+            f"Found '{chosen}' in {app_label}, but could not open the chat ({click_method}).",
+            "Bring the app window to the foreground and retry.",
+        )
     time.sleep(0.7)
 
     # Verify chat header contains the intended recipient name (ignore timestamps on DataItem rows).
@@ -264,7 +281,14 @@ def _send_via_uia(
 
     # Verify chat header contains the intended recipient name (ignore timestamps on DataItem rows).
     if not verify_chat_header(recipient, header_texts):
-        return {"ok": False, "step_failed": "header_mismatch", "error": f"Header mismatch: opened chat did not match '{recipient}'. Stopped without sending."}
+        return {
+            **make_failure(
+                "header_mismatch",
+                f"Header mismatch: opened chat did not match '{recipient}'. Stopped without sending.",
+                "Verify the contact name in the chat list.",
+            ),
+            "verified": False,
+        }
 
     # Focus message input box and type text WITHOUT sending yet.
     msg_box = None
@@ -300,8 +324,14 @@ def _send_via_uia(
     )
     if not approved:
         return {
-            "ok": False,
-            "error": f"Message to {display_recipient} cancelled.",
+            **make_failure(
+                "user_cancelled",
+                f"Message to {display_recipient} cancelled.",
+                "Nothing was sent.",
+            ),
+            "user_cancelled": True,
+            "verified": True,
+            "verification_evidence": f"Recipient '{display_recipient}' and exact message verified before cancellation.",
             "recipient": display_recipient,
             "message_preview": normalized_message,
         }
@@ -314,11 +344,21 @@ def _send_via_uia(
                 name_low = (getattr(info, "name", "") or "").strip().lower()
                 if any(h == name_low for h in send_hints):
                     elem.click_input()
-                    return {"ok": True, "message": f"Sent to {chosen}."}
+                    return {
+                        "ok": True,
+                        "verified": True,
+                        "verification_evidence": f"Confirmed recipient '{display_recipient}' and clicked Send.",
+                        "message": f"Sent to {chosen}.",
+                    }
         except Exception:
             continue
     keyboard.send_keys("{ENTER}")
-    return {"ok": True, "message": f"Sent to {chosen}."}
+    return {
+        "ok": True,
+        "verified": None,
+        "verification_evidence": "Pressed Enter after confirmation; Send button was not matched for direct click.",
+        "message": f"Sent to {chosen}.",
+    }
 
 
 def register_message_skill(

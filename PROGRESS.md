@@ -1,8 +1,8 @@
 # DOOM Progress
 
 ## Status
-- **Done**: M1–M4, M1.5a, Pilot port, WebView2 HUD, Part 2, Part 3, Hands-free voice, Nemotron single-step fallback, generic name-based messaging, shared text pipeline, Double Shift hotkey, Universal Generality Architecture, live generality proofs (`d888f23`), Phase 0 (`147d961`), and **Phase 1** (structured `Intent` in `doom/intent.py`, provider-independent `validate_plan`/`validate_step` in `doom/constraints.py`, preference hierarchy, explicit platform/browser/container/order/count enforcement, `AppsIndex` fast-path + `"what time is it"` fix from `12390.6 ms` → `32.05 ms`; `138 passed in 6.60s`).
-- **Now**: Phase 1 complete — waiting for approval to start Phase 2 (Universal Postcondition Verifier & Standard Failure Format).
+- **Done**: M1–M4, M1.5a, Pilot port, WebView2 HUD, Part 2, Part 3, Hands-free voice, Nemotron single-step fallback, generic name-based messaging, shared text pipeline, Double Shift hotkey, Universal Generality Architecture, live generality proofs (`d888f23`), Phase 0 (`147d961`), Phase 1 (`d600f4b`), and **Phase 2** (`doom/verifier.py` universal postcondition verifier, `make_failure()` integrated across `tools.py`, `universal_tools.py`, `browser_tools.py`, `spotify_skill.py`, `message_skill.py`, safe 1-retry guard in `agent.py` blocking non-idempotent retries; live `set_volume` read-back verified `467.0 ms`; `158 passed in 5.95s`).
+- **Now**: Phase 2 complete — waiting for approval to start Phase 3 (Persistent Task Memory & Execution Cache).
 - **Next**: Owner manual checks (install Windows Hindi voice if spoken Hindi TTS is desired; wave smoothness; false triggers with music).
 - **Blockers**: `gemini-2.5-computer-use-preview-10-2025` returns `429 RESOURCE_EXHAUSTED` on free-tier `GEMINI_API_KEY`; no Hindi SAPI voice installed (`David` & `Zira` EN-US `409` only); no second chat app installed; `Media Player` (WinUI 3) exposes only title-bar buttons to UIA.
 

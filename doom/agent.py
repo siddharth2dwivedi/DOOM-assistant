@@ -23,6 +23,7 @@ from doom.killswitch import KillSwitch
 from doom.logger import LatencyLogger
 from doom.registry import ToolRegistry
 from doom.stop_watch import StopWatcher
+from doom.verifier import is_safe_to_retry, verify_action
 
 PlanFn = Callable[[str, list[dict[str, Any]], dict[str, Any]], dict[str, Any]]
 MAX_SCREENSHOTS_PER_RUN = 8
@@ -320,6 +321,20 @@ class AgentLoop:
                 acted = True
                 watcher.mark_cursor()
 
+                # Phase 2: Universal postcondition verification + at most 1 safe retry for idempotent tools only.
+                vr = verify_action(tool_name, args, result, intent=active_intent)
+                if not vr.verified and vr.status == "failed" and vr.recoverable and is_safe_to_retry(tool_name):
+                    # Respect kill switch / sensitive stop / user cancel before any retry.
+                    if not self.kill_switch.is_triggered and not result.get("sensitive_stop"):
+                        low_err = str(result.get("error") or result.get("reason") or "").lower()
+                        if "cancelled" not in low_err and not result.get("user_cancelled"):
+                            retry_res = self.registry.dispatch(tool_name, args)
+                            retry_vr = verify_action(tool_name, args, retry_res, intent=active_intent)
+                            result = retry_res
+                            vr = retry_vr
+
+                result.update(vr.to_dict())
+
                 if self._event_bus is not None:
                     self._event_bus.set_step(step_num, str(result.get("message") or result.get("error") or ""))
 
@@ -342,7 +357,16 @@ class AgentLoop:
                         summary = json.dumps([w.get("title", "") for w in result["windows"][:15]])
                     elif "sessions" in result:
                         summary = json.dumps(result["sessions"][:5])
-                history.append({"step": step_num, "tool": tool_name, "args": args, "ok": ok, "data": summary[:900]})
+                history.append(
+                    {
+                        "step": step_num,
+                        "tool": tool_name,
+                        "args": args,
+                        "ok": ok,
+                        "verification": vr.status,
+                        "data": summary[:900],
+                    }
+                )
 
                 if not ok:
                     sig = f"{tool_name}:{args}:{summary[:80]}"

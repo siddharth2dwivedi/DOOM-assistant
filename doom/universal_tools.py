@@ -17,6 +17,7 @@ import time
 from typing import Any
 
 from doom.config import DoomConfig
+from doom.failure import make_failure
 from doom.permissions import ConfirmationGate
 from doom.registry import ToolRegistry
 from doom.safety import (
@@ -301,12 +302,32 @@ def register_universal_tools(
     def focus_window(title_query: str) -> dict[str, Any]:
         match = _find_window(title_query) or _find_window_by_process(title_query) or _wait_for_window(title_query, timeout_s=3.0)
         if not match:
-            return {"ok": False, "error": f"No visible window matches '{title_query}'."}
+            return make_failure(
+                "find_window",
+                f"No visible window matches '{title_query}'.",
+                "Open the app first or check list_windows.",
+            )
         hwnd = match["hwnd"]
         user32 = ctypes.windll.user32
         user32.ShowWindow(hwnd, 9)  # SW_RESTORE if minimized
         user32.SetForegroundWindow(hwnd)
-        return {"ok": True, "message": f"Focused '{match['title']}'."}
+        time.sleep(0.15)
+        focused = int(user32.GetForegroundWindow() or 0)
+        if focused != int(hwnd):
+            return {
+                **make_failure(
+                    "verify_focus",
+                    f"Tried to focus '{match['title']}', but another window stayed in the foreground.",
+                    "Retry once or click the window manually if Windows blocks focus stealing.",
+                ),
+                "verified": False,
+            }
+        return {
+            "ok": True,
+            "verified": True,
+            "verification_evidence": f"Foreground hwnd={focused} matches '{match['title'][:60]}'.",
+            "message": f"Focused '{match['title']}'.",
+        }
 
     def list_ui_elements(window_title: str = "") -> dict[str, Any]:
         win = _get_uia_window(window_title)
@@ -485,7 +506,42 @@ def register_universal_tools(
         return {"ok": True, "sessions": sessions, "count": len(sessions)}
 
     def media_control(action: str, app_query: str = "") -> dict[str, Any]:
-        return asyncio.run(_smtc_control_async(action, app_query))
+        res = asyncio.run(_smtc_control_async(action, app_query))
+        if not res.get("ok"):
+            return make_failure(
+                "media_control",
+                str(res.get("error") or f"Failed to execute media action '{action}'."),
+                "Check active sessions with media_list_sessions.",
+            )
+        act_low = (action or "").strip().lower()
+        if act_low in {"play", "pause", "stop"}:
+            time.sleep(0.25)
+            try:
+                sessions = asyncio.run(_smtc_list_sessions_async())
+                q = (app_query or "").strip().lower()
+                matched = [s for s in sessions if not q or q in str(s.get("app_id", "")).lower()]
+                if matched:
+                    status_str = str(matched[0].get("status", "")).upper()
+                    expected = {"play": "PLAYING", "pause": "PAUSED", "stop": "STOPPED"}[act_low]
+                    ok_state = expected in status_str or (act_low == "play" and "4" in status_str) or (act_low == "pause" and "5" in status_str)
+                    res["verified"] = ok_state
+                    res["verification_evidence"] = f"SMTC status after '{act_low}': {status_str}."
+                    if not ok_state:
+                        return {
+                            **make_failure(
+                                "verify_media_state",
+                                f"Sent '{act_low}', but session status is {status_str}.",
+                                "The player may ignore remote media commands.",
+                            ),
+                            "verified": False,
+                        }
+                else:
+                    res["verified"] = None
+                    res["verification_evidence"] = "No matching SMTC session available for read-back."
+            except Exception:
+                res["verified"] = None
+                res["verification_evidence"] = "SMTC read-back unavailable."
+        return res
 
     def screenshot_observe() -> dict[str, Any]:
         """Last-resort in-memory screenshot capture (never saved to disk)."""
